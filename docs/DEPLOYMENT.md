@@ -2,7 +2,7 @@
 
 ## Initial install
 
-Run scripts/configure.py with a public HTTPS origin, then docker compose up -d --build. Proxy HTTPS to the loopback HTTP listener. PUBLIC_URL controls new enrollment WebSocket URLs; it is an administrator setting, not a trusted client header. COOKIE_SECURE=true is required in production. Configure a separate private RustDesk server only if remote desktop is wanted.
+Run scripts/configure.py with a public HTTPS origin, then docker compose up -d --build. Proxy HTTPS to the loopback HTTP listener. PUBLIC_URL controls new enrollment WebSocket URLs; it is an administrator setting, not a trusted client header. COOKIE_SECURE=true is required in production. To run the optional bundled RustDesk services, set RUSTDESK_PUBLIC_HOST to an address reachable by clients and start with `docker compose --profile rustdesk up -d`.
 
 ## Accounts
 
@@ -26,6 +26,6 @@ Create one key per agent/profile under Workspace -> Agent API keys. Choose expli
 
 ## Known rollout limits
 
-The support app is an installable browser portal and desktop shortcut, not a native privileged tray service. Existing agents need deliberate updates to receive shortcuts and the new header-only connection behavior. Email/SMS/WhatsApp preferences are recorded but sending adapters are not enabled. AI needs a configured provider key and user consent; no provider test is implied by successful server tests. The hosted CloudMonkey provisioning/billing storefront is a separate integration.
+The support app is an installable browser portal and desktop shortcut, not a native privileged tray service. Existing agents need deliberate updates to receive shortcuts and the new header-only connection behavior. Email/SMS/WhatsApp preferences are recorded but sending adapters are not enabled. End-user AI support uses a configured API provider key and explicit consent. Administrator triage can use API billing or a device-code signed-in Codex account. AI recommendations are not antivirus findings; only the fixed DNS cache repair has a one-click human approval path. The hosted CloudMonkey provisioning/billing storefront is a separate integration.
 
 For multiple manually hosted instances, use separate checkout/data directories, Compose project names, generated secrets and distinct loopback RMM_PORT values. Route each HTTPS hostname to its own port. Do not share signing/enrollment/encryption keys or data volumes between instances. Automated CloudMonkey provisioning remains a separate integration.

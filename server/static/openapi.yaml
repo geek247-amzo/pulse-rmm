@@ -158,15 +158,16 @@ paths:
       responses:
         '200': { description: Settings and configured flags }
     put:
-      summary: Update OpenAI and RustDesk settings; administrator account only
+      summary: Update selected AI provider and RustDesk settings; administrator account only
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [model, rustdesk_host, rustdesk_key]
+              required: [provider, model, rustdesk_host, rustdesk_key]
               properties:
+                provider: { type: string, enum: [api_key, codex] }
                 model: { type: string }
                 rustdesk_host: { type: string }
                 rustdesk_key: { type: string }
@@ -175,10 +176,25 @@ paths:
         '200': { description: Saved settings with secrets redacted }
   /api/settings/openai/models:
     get:
-      summary: List models available to the saved OpenAI key
+      summary: List models available to the selected provider
       responses:
         '200': { description: Available model identifiers }
-        '409': { description: OpenAI key missing }
+        '409': { description: Selected provider is not configured }
+  /api/settings/codex/login:
+    post:
+      summary: Start ChatGPT device-code sign-in; administrator only
+      responses:
+        '200': { description: Verification URL, user code, and login ID }
+  /api/settings/codex/status:
+    get:
+      summary: Read ChatGPT sign-in state; administrator only
+      responses:
+        '200': { description: Account connection status }
+  /api/settings/codex/logout:
+    post:
+      summary: Disconnect the ChatGPT account; administrator only
+      responses:
+        '204': { description: Account disconnected }
   /api/jobs:
     get:
       parameters:

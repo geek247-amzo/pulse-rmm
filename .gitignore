@@ -21,3 +21,13 @@ release-dist/
 node_modules/
 __pycache__/
 *.pyc
+/HERMES_API.md
+/todo.md
+/todo.before-product-expansion-*.md
+/pulse-domain-backup-*/
+/deploy/telemetry/ADMIN-AGENT-KIT.txt
+!/deploy/backup/
+!/deploy/backup/**
+/deploy/backup/__pycache__/
+/deploy/telemetry/__pycache__/
+/server/static/install/__pycache__/

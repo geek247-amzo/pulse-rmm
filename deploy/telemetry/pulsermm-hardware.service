@@ -1,0 +1,25 @@
+[Unit]
+Description=PulseRMM administrator telemetry collector
+After=network-online.target
+Wants=network-online.target
+ConditionFileIsExecutable=/usr/local/libexec/pulsermm/rmm-agent
+
+[Service]
+Type=simple
+User=root
+StateDirectory=pulsermm-hardware
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/pulsermm-hardware
+Environment=XDG_CONFIG_HOME=/var/lib/pulsermm-hardware
+ExecStart=/usr/local/libexec/pulsermm/rmm-agent -admin-telemetry
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target

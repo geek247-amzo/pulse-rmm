@@ -1,0 +1,23 @@
+[Unit]
+Description=PulseRMM administrator management agent
+After=network-online.target
+Wants=network-online.target
+ConditionFileIsExecutable=/usr/local/libexec/pulsermm/rmm-agent
+
+[Service]
+Type=simple
+User=root
+StateDirectory=pulsermm-management
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/pulsermm-management
+Environment=XDG_CONFIG_HOME=/var/lib/pulsermm-management
+Environment=PULSERMM_DEVICE_ID=
+EnvironmentFile=-/etc/pulsermm/agent.env
+ExecStart=/usr/local/libexec/pulsermm/rmm-agent -admin-management -device-id=${PULSERMM_DEVICE_ID} -server=${PULSERMM_SERVER_URL}
+Restart=on-failure
+RestartSec=20
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

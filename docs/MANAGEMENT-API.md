@@ -1,6 +1,6 @@
 # Management API v1
 
-Base URL: `https://YOUR_DOMAIN/api/v1`. Use normal hostname/certificate validation. No redirect or insecure TLS workaround is part of onboarding. The public hosted instance uses `https://pulse.seunarain.co.za/api/v1`.
+Base URL: `https://YOUR_DOMAIN/api/v1`. Use normal hostname/certificate validation. No redirect or insecure TLS workaround is part of onboarding.
 
 ## Authentication
 
@@ -44,6 +44,7 @@ Human sessions use `/api/login` with JSON `username`, `password`, and `otp` when
 | `/tickets/{id}/assist` | POST | Explicit consent-based AI advice; no command execution |
 | `/actions` | GET, POST | Consent-based allowlisted diagnostic requests |
 | `/actions/{id}/approve` | POST | Different authorized operator approves and dispatches once |
+| `/actions/ai-approve` | POST | Human operator explicitly dispatches the fixed AI-recommended DNS cache repair |
 | `/jobs` | GET | Visible job results; end users see only diagnostics requested by them |
 | `/notifications` | GET | Current user's in-app support updates |
 
@@ -66,6 +67,8 @@ Files: multipart fields `file` and `consent=true`; max 2 MiB, five files per req
 AI assistance: `{ "consent": true }`. Sends only the last bounded visible conversation text to the configured OpenAI provider. Without a configured provider it returns 503 and leaves the human ticket intact. No diagnostic logs, attachments or secret values are attached automatically.
 
 Diagnostic request: `device_id`, `kind` (`system-info|storage-check|network-check`), `consent=true`. A different authorized operator needs `jobs.approve`, `jobs.execute` and `diagnostics.run` to dispatch. Requests expire after 24 hours; a processed request cannot be replayed. Commands are fixed server-side and never accept arbitrary shell input. New agents impose a 60-second timeout and bounded output. A delivery-uncertain request is not automatically retried: reconcile the associated job first.
+
+AI repair dispatch: `POST /actions/ai-approve` accepts only `{"device_id":"…","kind":"flush-dns","consent":true}`. A human owner, administrator, or technician must hold `repairs.request`, `jobs.approve`, `diagnostics.run`, and `jobs.execute`. The endpoint accepts no command text, supports Windows/Linux only, and records an audit event.
 
 ## Account self-service routes (outside v1)
 

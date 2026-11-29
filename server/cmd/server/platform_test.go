@@ -288,48 +288,56 @@ func TestInternalNotesHiddenFromCustomer(t *testing.T) {
 }
 
 func TestDiagnosticDispatchHasSeparateApprovalAndNoReplay(t *testing.T) {
-	p := testPlatform(t)
-	requester, u := testSession(p, "owner", "")
-	approver, _ := testSession(p, "technician", "")
-	received := make(chan map[string]any, 1)
-	upgrader := websocket.Upgrader{}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		var message map[string]any
-		if c.ReadJSON(&message) == nil {
-			received <- message
-		}
-	}))
-	defer server.Close()
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	p.store.devices["fixture"] = &DeviceMetrics{DeviceID: "fixture", OS: "linux"}
-	p.store.conns["fixture"] = conn
-	p.state.Actions["action"] = &SupportAction{ID: "action", DeviceID: "fixture", RequestedBy: u.ID, Kind: "system-info", Status: "pending", Created: time.Now().Unix()}
-	if doRequest(p, "POST", "/api/v1/actions/action/approve", requester, map[string]any{}).Code != 403 {
-		t.Fatal("self approval accepted")
-	}
-	w := doRequest(p, "POST", "/api/v1/actions/action/approve", approver, map[string]any{})
-	if w.Code != 200 {
-		t.Fatal("approval failed", w.Code, w.Body.String())
-	}
-	select {
-	case message := <-received:
-		if message["command"] != "uname -sr; uptime" {
-			t.Fatal("unexpected command")
-		}
-	case <-time.After(time.Second):
-		t.Fatal("no dispatched diagnostic")
-	}
-	if doRequest(p, "POST", "/api/v1/actions/action/approve", approver, map[string]any{}).Code != 409 {
-		t.Fatal("diagnostic dispatched twice")
+	for _, tc := range []struct{ kind, os, command string }{
+		{"system-info", "linux", "uname -sr; uptime"},
+		{"flush-dns", "linux", "resolvectl flush-caches"},
+		{"flush-dns", "windows", "ipconfig.exe /flushdns"},
+	} {
+		t.Run(tc.kind+"-"+tc.os, func(t *testing.T) {
+			p := testPlatform(t)
+			requester, u := testSession(p, "owner", "")
+			approver, _ := testSession(p, "technician", "")
+			received := make(chan map[string]any, 1)
+			upgrader := websocket.Upgrader{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				c, err := upgrader.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer c.Close()
+				var message map[string]any
+				if c.ReadJSON(&message) == nil {
+					received <- message
+				}
+			}))
+			defer server.Close()
+			conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			p.store.devices["fixture"] = &DeviceMetrics{DeviceID: "fixture", OS: tc.os}
+			p.store.conns["fixture"] = conn
+			p.state.Actions["action"] = &SupportAction{ID: "action", DeviceID: "fixture", RequestedBy: u.ID, Kind: tc.kind, Status: "pending", Created: time.Now().Unix()}
+			if doRequest(p, "POST", "/api/v1/actions/action/approve", requester, map[string]any{}).Code != 403 {
+				t.Fatal("self approval accepted")
+			}
+			w := doRequest(p, "POST", "/api/v1/actions/action/approve", approver, map[string]any{})
+			if w.Code != 200 {
+				t.Fatal("approval failed", w.Code, w.Body.String())
+			}
+			select {
+			case message := <-received:
+				if message["command"] != tc.command {
+					t.Fatal("unexpected command")
+				}
+			case <-time.After(time.Second):
+				t.Fatal("no dispatched diagnostic")
+			}
+			if doRequest(p, "POST", "/api/v1/actions/action/approve", approver, map[string]any{}).Code != 409 {
+				t.Fatal("diagnostic dispatched twice")
+			}
+		})
 	}
 }
 

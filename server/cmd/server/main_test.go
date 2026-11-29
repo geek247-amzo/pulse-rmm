@@ -41,6 +41,32 @@ func TestCommandJobCompletionAndReload(t *testing.T) {
 	}
 }
 
+func TestTelemetryOnlyDeviceRejectsCommandQueue(t *testing.T) {
+	s := NewDeviceStore(filepath.Join(t.TempDir(), "devices.json"))
+	s.devices["telemetry-device"] = &DeviceMetrics{DeviceID: "telemetry-device", AgentMode: "telemetry-only"}
+	job, err := s.CreateJob("telemetry-device", "whoami", "operator")
+	if job != nil || err == nil || err.Error() != "device is telemetry-only" {
+		t.Fatalf("telemetry-only queue result: job=%v err=%v", job, err)
+	}
+	if len(s.jobs) != 0 || len(s.audit) != 0 {
+		t.Fatal("rejected command created a job or audit entry")
+	}
+}
+
+func TestUnansweredCommandExpiresAndLateResultCanComplete(t *testing.T) {
+	s := NewDeviceStore(filepath.Join(t.TempDir(), "devices.json"))
+	started := time.Now().Add(-3 * time.Minute)
+	job := &CommandJob{ID: "late", DeviceID: "device-1", Command: "whoami", Status: "queued", CreatedAt: started}
+	s.jobs[job.ID] = job
+	if got := s.ExpireJobs(time.Now()); got != 1 || job.Status != "failed" || job.Error == "" || job.FinishedAt.IsZero() {
+		t.Fatalf("expiry result: count=%d job=%+v", got, job)
+	}
+	s.CompleteJob("device-1", map[string]interface{}{"job_id": "late", "output": "root\n", "error": ""})
+	if job.Status != "completed" || job.Output != "root\n" || job.Error != "" {
+		t.Fatalf("late result did not resolve job: %+v", job)
+	}
+}
+
 func TestLegacyStoreLoadsAndUsesPrivatePermissions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devices.json")
 	legacy := StoreDump{Devices: map[string]*DeviceMetrics{"old": {DeviceID: "old", Hostname: "legacy"}}, DeviceTokens: map[string]string{"old": "token"}, Tokens: map[string]*TokenRecord{}}

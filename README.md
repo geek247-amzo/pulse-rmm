@@ -1,18 +1,20 @@
 # PulseRMM
 
-Self-hosted remote monitoring and IT support by HumbleMind AI Labs. Apache-2.0 licensed source; run your own instance or build a managed-instance offering through CloudMonkey. Automated CloudMonkey self-service provisioning and billing are roadmap integrations, not implemented in this release.
+Self-hosted remote monitoring and IT support by HumbleMind AI Labs. MIT-licensed source; run your own instance or build a managed-instance offering through CloudMonkey. Automated CloudMonkey self-service provisioning and billing are roadmap integrations, not implemented in this release.
 
 ## Capabilities
 
 - Windows, Linux and macOS monitoring agents; CPU, memory, disk, networking, processes, services and bounded warning/error history. Agents report an initial snapshot on connection and then every 60 seconds by default. CPU core frequencies, exposed temperature sensors, boost state and OS thermal-throttle counters are best-effort and report as unavailable when the platform or hardware does not expose them.
+- Hardware and software inventory with device snapshots, package details and available update signals.
 - Operator console, remote command jobs, RustDesk handoffs, alert rules, maintenance records and audit history.
 - Durable user accounts: owner, administrator, technician, customer administrator, viewer and end user. Customer-scoped accounts cannot enter unrestricted legacy fleet routes.
 - Authenticator-app two-factor authentication, encrypted factor seeds, one-use recovery codes, password changes and revocable, idle-expiring sessions.
 - Customers, locations, people/contact preferences and audited device/end-user assignments.
 - Support tickets, replies, internal notes, private bounded attachments and in-app notifications.
 - Browser-installable Pulse Support portal with device visibility based on account assignment. Updated GUI-device agents add a support shortcut; no fleet credential is embedded in the portal.
-- Explicit AI support requests using a configured OpenAI model. Only visible support conversation text is sent after consent. AI never dispatches commands. Human support works without an AI key.
-- Allowlisted basic diagnostic requests with a separate operator approval, bounded task definitions and job tracking.
+- Explicit AI support requests using a configured OpenAI API key. Only visible support conversation text is sent after consent. AI never dispatches commands. Human support works without an AI key.
+- Administrator endpoint triage can use either OpenAI API billing or device-code sign-in to a ChatGPT Codex account. Human-approved AI remediation is restricted to a fixed DNS cache repair; the model cannot submit commands.
+- Allowlisted basic diagnostic requests with separate operator approval, bounded task definitions and job tracking.
 - Individually named, scoped, customer-restricted, expiring/revocable service API keys; API specification and examples included.
 
 ## Self-host with Docker
@@ -25,6 +27,8 @@ cd pulse-rmm
 python3 scripts/configure.py --url https://rmm.example.com --admin owner
 docker compose up -d --build
 ```
+
+The optional RustDesk hbbs/hbbr services run with `docker compose --profile rustdesk up -d`; set `RUSTDESK_PUBLIC_HOST` first. The default profile leaves RustDesk ports closed.
 
 The setup script creates `.env` with mode 0600; it never prints passwords or secrets. Retrieve the generated initial administrator password locally using your secure editor. Put Caddy/Nginx in front of `127.0.0.1:8080`. A Caddy example:
 
@@ -56,7 +60,7 @@ Use the fleet console to create a short-lived, single-use enrollment download fo
 
 Existing devices continue using their enrolled identities. They do not automatically receive a new binary: redeploy updated agents deliberately and test on representative machines. New agent downloads use the configured `PUBLIC_URL` HTTPS origin and connect to its `/ws/agent` endpoint over WSS. No unattended command is sent merely by updating the server. Remote diagnostics run with the agent process's OS permissions; end users and AI do not receive an arbitrary shell.
 
-RustDesk is optional and separately licensed. Configure its private server address and public key in Settings if wanted. Upstream installers are downloaded from checksum-pinned official releases; no RustDesk binary or private server key is distributed in this release. Read [third-party notices](THIRD_PARTY_NOTICES.md).
+RustDesk is optional and separately licensed. Configure its reachable server address and public key in Settings if wanted. The optional Compose profile runs RustDesk hbbs/hbbr; upstream installers are downloaded from checksum-pinned official releases. No RustDesk binary or private server key is distributed in this release. Read [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Development and verification
 

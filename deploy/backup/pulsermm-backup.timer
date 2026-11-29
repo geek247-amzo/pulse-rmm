@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily PulseRMM and RustDesk backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=yes
+RandomizedDelaySec=10m
+Unit=pulsermm-backup.service
+
+[Install]
+WantedBy=timers.target

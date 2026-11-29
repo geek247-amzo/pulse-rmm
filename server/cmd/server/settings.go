@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,10 +19,12 @@ import (
 type actorKey struct{}
 
 type platformValues struct {
-	OpenAIKey    string `json:"openai_key"`
-	Model        string `json:"model"`
-	RustDeskHost string `json:"rustdesk_host"`
-	RustDeskKey  string `json:"rustdesk_key"`
+	OpenAIKey    string          `json:"openai_key"`
+	Provider     string          `json:"provider"`
+	Model        string          `json:"model"`
+	RustDeskHost string          `json:"rustdesk_host"`
+	RustDeskKey  string          `json:"rustdesk_key"`
+	Codex        *codexAppServer `json:"-"`
 }
 
 type platformSettings struct {
@@ -43,7 +46,8 @@ func loadPlatformSettings(cfg *Config) (*platformSettings, error) {
 	if model == "" {
 		model = "gpt-4.1-mini"
 	}
-	s := &platformSettings{path: filepath.Join(cfg.DataDir, "platform-settings.json"), values: platformValues{cfg.OpenAIKey, model, host, key}}
+	provider := "api_key"
+	s := &platformSettings{path: filepath.Join(cfg.DataDir, "platform-settings.json"), values: platformValues{OpenAIKey: cfg.OpenAIKey, Provider: provider, Model: model, RustDeskHost: host, RustDeskKey: key, Codex: newCodexAppServer(cfg.DataDir)}}
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -54,6 +58,10 @@ func loadPlatformSettings(cfg *Config) (*platformSettings, error) {
 	if err = json.Unmarshal(data, &s.values); err != nil {
 		return nil, err
 	}
+	if s.values.Provider == "" {
+		s.values.Provider = "api_key"
+	}
+	s.values.Codex = newCodexAppServer(cfg.DataDir)
 	return s, nil
 }
 
@@ -103,6 +111,7 @@ func (s *platformSettings) handle(w http.ResponseWriter, r *http.Request, cfg *C
 	}
 	if r.Method == http.MethodPut {
 		var change struct {
+			Provider     string  `json:"provider"`
 			Model        string  `json:"model"`
 			RustDeskHost string  `json:"rustdesk_host"`
 			RustDeskKey  string  `json:"rustdesk_key"`
@@ -113,13 +122,16 @@ func (s *platformSettings) handle(w http.ResponseWriter, r *http.Request, cfg *C
 			return
 		}
 		key, err := base64.StdEncoding.DecodeString(change.RustDeskKey)
-		if !modelName.MatchString(change.Model) || ((change.RustDeskHost != "" || change.RustDeskKey != "") && (!relayAddress.MatchString(change.RustDeskHost) || err != nil || len(key) != 32)) {
+		if change.Provider == "" {
+			change.Provider = "api_key"
+		}
+		if (change.Provider != "api_key" && change.Provider != "codex") || !modelName.MatchString(change.Model) || ((change.RustDeskHost != "" || change.RustDeskKey != "") && (!relayAddress.MatchString(change.RustDeskHost) || err != nil || len(key) != 32)) {
 			http.Error(w, "Enter a model and either both RustDesk host/public key or neither", http.StatusBadRequest)
 			return
 		}
 		s.mu.Lock()
 		values := s.values
-		values.Model, values.RustDeskHost, values.RustDeskKey = change.Model, change.RustDeskHost, change.RustDeskKey
+		values.Provider, values.Model, values.RustDeskHost, values.RustDeskKey = change.Provider, change.Model, change.RustDeskHost, change.RustDeskKey
 		if change.OpenAIKey != nil {
 			value := strings.TrimSpace(*change.OpenAIKey)
 			if len(value) > 512 || strings.ContainsAny(value, " \t\r\n") {
@@ -143,10 +155,96 @@ func (s *platformSettings) handle(w http.ResponseWriter, r *http.Request, cfg *C
 	values := s.current()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"model": values.Model, "rustdesk_host": values.RustDeskHost, "rustdesk_key": values.RustDeskKey,
+		"provider": values.Provider, "model": values.Model, "rustdesk_host": values.RustDeskHost, "rustdesk_key": values.RustDeskKey,
 		"openai_configured": values.OpenAIKey != "",
 		"hermes_configured": cfg.HermesAPIToken != "", "secure_cookie": os.Getenv("COOKIE_SECURE") == "true",
 	})
+}
+
+func (s *platformSettings) codexLogin(w http.ResponseWriter, r *http.Request, cfg *Config) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !isSettingsAdmin(r, cfg) {
+		http.Error(w, "Administrator required", http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	result, err := s.current().Codex.loginStart(ctx)
+	if err != nil {
+		http.Error(w, "Could not start ChatGPT device sign-in", http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
+}
+
+func (s *platformSettings) codexStatus(w http.ResponseWriter, r *http.Request, cfg *Config) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !isSettingsAdmin(r, cfg) {
+		http.Error(w, "Administrator required", http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	result, err := s.current().Codex.status(ctx)
+	if err != nil {
+		http.Error(w, "Could not read ChatGPT sign-in status", http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
+}
+
+func (s *platformSettings) codexLogout(w http.ResponseWriter, r *http.Request, cfg *Config) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !isSettingsAdmin(r, cfg) {
+		http.Error(w, "Administrator required", http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if err := s.current().Codex.logout(ctx); err != nil {
+		http.Error(w, "Could not sign out of ChatGPT", http.StatusBadGateway)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *platformSettings) listCodexModels(w http.ResponseWriter, r *http.Request, cfg *Config) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !isSettingsAdmin(r, cfg) {
+		http.Error(w, "Administrator required", http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	models, err := s.current().Codex.models(ctx)
+	if err != nil {
+		http.Error(w, "Could not list models for the signed-in ChatGPT account", http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string][]string{"models": models})
 }
 
 var modelsClient = &http.Client{
@@ -163,6 +261,10 @@ func (s *platformSettings) listOpenAIModels(w http.ResponseWriter, r *http.Reque
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.current().Provider == "codex" {
+		s.listCodexModels(w, r, cfg)
 		return
 	}
 	key := s.current().OpenAIKey

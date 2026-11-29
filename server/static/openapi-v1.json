@@ -4,8 +4,8 @@
     "title": "PulseRMM management API",
     "version": "0.2.0",
     "license": {
-      "name": "Apache-2.0",
-      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
     }
   },
   "servers": [
@@ -14,6 +14,85 @@
     }
   ],
   "paths": {
+    "/asset-report.csv": {
+      "get": {
+        "summary": "Download inventory for devices visible to this identity",
+        "description": "Requires devices.read. Devices with older agents appear as not_reported.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset inventory CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope"
+          }
+        }
+      }
+    },
+    "/fleet-health": {
+      "get": {
+        "summary": "List visible devices needing attention",
+        "description": "Requires devices.read. Returns total_devices and devices_needing_attention with device_id, hostname, last_seen and reasons. Flags offline devices or current disk or memory usage of at least 90 percent.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fleet health summary"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          }
+        }
+      }
+    },
+    "/ops-health": {
+      "get": {
+        "summary": "Read server, backup and device check-in health",
+        "description": "Requires audit.read. A missing or older-than-36-hour verified backup reports degraded.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operational health snapshot"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          }
+        }
+      }
+    },
     "/status": {
       "get": {
         "summary": "GET /status",
@@ -1683,6 +1762,71 @@
           },
           "403": {
             "description": "Permission denied"
+          }
+        }
+      }
+    },
+    "/actions/ai-approve": {
+      "post": {
+        "summary": "POST /actions/ai-approve",
+        "description": "Human-approved one-click dispatch of the fixed DNS cache repair. Only Windows/Linux flush-dns is accepted; arbitrary commands are not.",
+        "operationId": "dispatchAiApprovedDnsRepair",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "device_id",
+                  "kind",
+                  "consent"
+                ],
+                "properties": {
+                  "device_id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "flush-dns"
+                    ]
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Repair job dispatched"
+          },
+          "400": {
+            "description": "Unsupported repair or missing consent"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Human operator permission required"
+          },
+          "404": {
+            "description": "Device not found or not visible"
+          },
+          "409": {
+            "description": "Device offline or dispatch failed"
           }
         }
       }

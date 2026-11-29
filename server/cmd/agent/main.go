@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"custom-rmm/inventory"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -35,6 +36,8 @@ import (
 )
 
 const MagicTrailer = "__PULSE_RMM_FOOTER__"
+
+var deviceIDOverride string
 
 type EmbeddedConfig struct {
 	ServerURL    string
@@ -226,40 +229,45 @@ func copyFile(src, dst string) error {
 }
 
 type DeviceMetrics struct {
-	DeviceID      string              `json:"device_id"`
-	Hostname      string              `json:"hostname"`
-	OS            string              `json:"os"`
-	Platform      string              `json:"platform"`
-	Arch          string              `json:"arch"`
-	Uptime        uint64              `json:"uptime"`
-	CPUPercent    float64             `json:"cpu_percent"`
-	CPUCount      int                 `json:"cpu_count"`
-	CPUModel      string              `json:"cpu_model"`
-	CPUCoreSpeeds []CPUCoreSpeed      `json:"cpu_core_speeds,omitempty"`
-	Temperatures  []TemperatureMetric `json:"temperatures,omitempty"`
-	CPUBoostState string              `json:"cpu_boost_state"`
-	ThrottleState string              `json:"thermal_throttle_state"`
-	TotalRAM      uint64              `json:"total_ram"`
-	UsedRAM       uint64              `json:"used_ram"`
-	RAMPercent    float64             `json:"ram_percent"`
-	TotalDisk     uint64              `json:"total_disk"`
-	UsedDisk      uint64              `json:"used_disk"`
-	DiskPercent   float64             `json:"disk_percent"`
-	IPAddresses   []string            `json:"ip_addresses"`
-	RustDeskSetup string              `json:"rustdesk_setup,omitempty"`
-	SSHReady      *bool               `json:"ssh_ready,omitempty"`
-	RustDeskID    string              `json:"rustdesk_id,omitempty"`
-	Network       []NetworkMetric     `json:"network"`
-	Processes     []ProcessMetric     `json:"processes"`
-	Services      []ServiceMetric     `json:"services"`
-	Security      []SecurityCheck     `json:"security_checks,omitempty"`
-	Logs          []DeviceLogEntry    `json:"logs,omitempty"`
-	LogStatus     string              `json:"log_collection_status,omitempty"`
+	AgentAccess       string              `json:"agent_access,omitempty"`
+	TemperatureStatus string              `json:"temperature_status,omitempty"`
+	AgentMode         string              `json:"agent_mode,omitempty"`
+	Assets            *inventory.Snapshot `json:"assets,omitempty"`
+	DeviceID          string              `json:"device_id"`
+	Hostname          string              `json:"hostname"`
+	OS                string              `json:"os"`
+	Platform          string              `json:"platform"`
+	Arch              string              `json:"arch"`
+	Uptime            uint64              `json:"uptime"`
+	CPUPercent        float64             `json:"cpu_percent"`
+	CPUCount          int                 `json:"cpu_count"`
+	CPUModel          string              `json:"cpu_model"`
+	CPUCoreSpeeds     []CPUCoreSpeed      `json:"cpu_core_speeds,omitempty"`
+	Temperatures      []TemperatureMetric `json:"temperatures,omitempty"`
+	CPUBoostState     string              `json:"cpu_boost_state"`
+	ThrottleState     string              `json:"thermal_throttle_state"`
+	TotalRAM          uint64              `json:"total_ram"`
+	UsedRAM           uint64              `json:"used_ram"`
+	RAMPercent        float64             `json:"ram_percent"`
+	TotalDisk         uint64              `json:"total_disk"`
+	UsedDisk          uint64              `json:"used_disk"`
+	DiskPercent       float64             `json:"disk_percent"`
+	IPAddresses       []string            `json:"ip_addresses"`
+	RustDeskSetup     string              `json:"rustdesk_setup,omitempty"`
+	SSHReady          *bool               `json:"ssh_ready,omitempty"`
+	RustDeskID        string              `json:"rustdesk_id,omitempty"`
+	Network           []NetworkMetric     `json:"network"`
+	Processes         []ProcessMetric     `json:"processes"`
+	Services          []ServiceMetric     `json:"services"`
+	Security          []SecurityCheck     `json:"security_checks,omitempty"`
+	Logs              []DeviceLogEntry    `json:"logs,omitempty"`
+	LogStatus         string              `json:"log_collection_status,omitempty"`
 }
 
 type CPUCoreSpeed struct {
-	Core int     `json:"core"`
-	MHz  float64 `json:"mhz"`
+	Label string  `json:"label,omitempty"`
+	Core  int     `json:"core"`
+	MHz   float64 `json:"mhz"`
 }
 
 type TemperatureMetric struct {
@@ -611,6 +619,9 @@ func collectSecurity() []SecurityCheck {
 }
 
 func getDeviceID() string {
+	if deviceIDOverride != "" {
+		return deviceIDOverride
+	}
 	hInfo, err := host.Info()
 	if err == nil && hInfo.HostID != "" {
 		hash := sha256.Sum256([]byte(hInfo.HostID))
@@ -709,7 +720,7 @@ func detectRustDeskID() string {
 	return ""
 }
 
-func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []TemperatureMetric, string, string) {
+func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []TemperatureMetric, string, string, string) {
 	coreSpeeds := make([]CPUCoreSpeed, 0, len(cpuInfo))
 	baseMHz := 0.0
 	boostState := "unavailable"
@@ -748,6 +759,16 @@ func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []Tempera
 			coreSpeeds = append(coreSpeeds, CPUCoreSpeed{Core: core, MHz: khz / 1000})
 		}
 	}
+	if runtime.GOOS == "windows" {
+		coreSpeeds = windowsCoreClocks()
+	}
+	if runtime.GOOS == "linux" && len(coreSpeeds) == 0 {
+		for _, core := range cpuInfo {
+			if core.Mhz > 0 {
+				coreSpeeds = append(coreSpeeds, CPUCoreSpeed{Core: int(core.CPU), MHz: core.Mhz})
+			}
+		}
+	}
 	if len(coreSpeeds) > 0 && baseMHz > 0 {
 		boostState = "not_boosting"
 		for _, core := range coreSpeeds {
@@ -763,8 +784,11 @@ func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []Tempera
 		}
 		if data, err := os.ReadFile("/sys/devices/system/cpu/intel_pstate/no_turbo"); err == nil && strings.TrimSpace(string(data)) == "1" {
 			boostState = "disabled"
+		} else if err == nil && strings.TrimSpace(string(data)) == "0" && boostState == "unavailable" {
+			boostState = "enabled"
 		}
 	}
+	tempStatus := "no_sensors_exposed"
 	temps := []TemperatureMetric{}
 	if values, err := sensors.SensorsTemperatures(); err == nil {
 		for _, value := range values {
@@ -781,8 +805,15 @@ func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []Tempera
 			}
 			temps = append(temps, TemperatureMetric{SensorKey: value.SensorKey, Kind: kind, Celsius: value.Temperature, HighCelsius: value.High, CriticalCelsius: value.Critical})
 		}
+	} else if os.IsPermission(err) || strings.Contains(strings.ToLower(err.Error()), "access denied") || strings.Contains(strings.ToLower(err.Error()), "access is denied") {
+		tempStatus = "permission_denied"
+	} else {
+		tempStatus = "collection_unavailable"
 	}
-	return coreSpeeds, temps, boostState, thermalThrottleState()
+	if len(temps) > 0 {
+		tempStatus = "reported"
+	}
+	return coreSpeeds, temps, boostState, thermalThrottleState(), tempStatus
 }
 
 func thermalThrottleState() string {
@@ -830,7 +861,7 @@ func collectMetrics() (*DeviceMetrics, error) {
 	vMem, _ := mem.VirtualMemory()
 	cpuPercents, _ := cpu.Percent(time.Second, false)
 	cpuInfo, _ := cpu.Info()
-	coreSpeeds, temperatures, boostState, throttleState := collectHardwareTelemetry(cpuInfo)
+	coreSpeeds, temperatures, boostState, throttleState, tempStatus := collectHardwareTelemetry(cpuInfo)
 
 	var cpuPct float64
 	if len(cpuPercents) > 0 {
@@ -861,6 +892,8 @@ func collectMetrics() (*DeviceMetrics, error) {
 	deviceLogs, logStatus := collectDeviceLogs()
 
 	m := &DeviceMetrics{
+		TemperatureStatus: tempStatus, AgentAccess: accessLevel(), AgentMode: agentMode(),
+		Assets:        assetSnapshot(),
 		DeviceID:      getDeviceID(),
 		Hostname:      hostname,
 		OS:            runtime.GOOS,
@@ -983,18 +1016,46 @@ func main() {
 	// distinguished in process listings. Accept it even though installation
 	// location checks already prevent another copy from being spawned.
 	_ = flag.Bool("daemon", false, "Run the installed background agent")
+	flag.BoolVar(&telemetryOnly, "telemetry-only", false, "Collect metrics without accepting remote commands or installing support components")
+	adminTelemetry := flag.Bool("admin-telemetry", false, "Require elevated OS privileges for telemetry-only collection")
+	adminManagement := flag.Bool("admin-management", false, "Require elevated OS privileges for remote management")
+	flag.StringVar(&deviceIDOverride, "device-id", "", "Existing enrolled device ID for an account migration")
 	flag.Parse()
+	if deviceIDOverride != "" {
+		if len(deviceIDOverride) != 16 {
+			log.Fatal("device-id must be 16 hexadecimal characters")
+		}
+		if _, err := hex.DecodeString(deviceIDOverride); err != nil {
+			log.Fatal("device-id must be 16 hexadecimal characters")
+		}
+	}
+	if *adminTelemetry && *adminManagement {
+		log.Fatal("admin-telemetry and admin-management cannot be combined")
+	}
+	if *adminTelemetry {
+		if !elevatedAgent() {
+			log.Fatal("admin-telemetry requires an elevated OS account")
+		}
+		telemetryOnly = true
+	}
+	if *adminManagement && !elevatedAgent() {
+		log.Fatal("admin-management requires an elevated OS account")
+	}
 
 	// Always auto-install on first run; autoInstallSelf() is a no-op if already installed
-	autoInstallSelf()
+	if !telemetryOnly && !*adminManagement {
+		autoInstallSelf()
+	}
 
 	// Persist token so the device keeps working even if re-run
 	activeSecret := loadOrSaveDeviceKey(*secret)
 
-	if rdHost != "" && rdKey != "" {
+	if !telemetryOnly && !*adminManagement && rdHost != "" && rdKey != "" {
 		go setupRustDesk(rdHost, rdKey)
 	}
-	installSupportShortcut(*serverURL)
+	if !telemetryOnly && !*adminManagement {
+		installSupportShortcut(*serverURL)
+	}
 
 	log.Printf("PulseRMM Background Service running. Target: %s", *serverURL)
 
@@ -1035,7 +1096,7 @@ func main() {
 				if msg["type"] == "exec" {
 					command, _ := msg["command"].(string)
 					jobID, _ := msg["job_id"].(string)
-					output, err := executeCommand(command)
+					output, err := dispatchCommand(command)
 					errStr := ""
 					if err != nil {
 						errStr = err.Error()

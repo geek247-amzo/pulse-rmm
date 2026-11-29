@@ -32,8 +32,27 @@
 <section id="settingsPage" class="page">
   <div class="hero"><div><h1>Settings</h1><p>Manage PulseRMM integrations and deployment defaults.</p></div></div>
   <form class="panel glass" onsubmit="saveSettings(event)">
-    <h2>OpenAI</h2>
+    <h2>AI provider</h2>
     <div class="field">
+      <label for="settingsProvider">Provider used for AI requests</label>
+      <select id="settingsProvider" onchange="changeAIProvider(this.value)">
+        <option value="api_key">OpenAI API key · API billing</option>
+        <option value="codex">ChatGPT / Codex account · plan allowance</option>
+      </select>
+      <p class="hint">Choose which account pays for PulseRMM AI requests. The saved option is used by both device triage and support guidance.</p>
+    </div>
+    <div id="codexSettings" class="panel glass" style="margin:14px 0;padding:14px">
+      <h3>ChatGPT / Codex sign-in</h3>
+      <p class="hint">Authorize PulseRMM to use eligible Responses API models through your ChatGPT plan. Requests count toward the plan’s shared usage limits.</p>
+      <div class="hero-actions">
+        <button type="button" id="codexLoginButton" class="btn primary small" onclick="startCodexLogin()">Sign in with ChatGPT</button>
+        <button type="button" id="codexLogoutButton" class="btn small" onclick="logoutCodex()" disabled>Disconnect</button>
+      </div>
+      <p class="hint" id="codexStatus" role="status">Checking sign-in…</p>
+      <p class="hint hidden" id="codexDevicePrompt">Open <a id="codexDeviceLink" href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer">OpenAI device sign-in</a> and enter <strong id="codexDeviceCode"></strong>.</p>
+    </div>
+    <h3 id="openAIKeyHeading">OpenAI API key</h3>
+    <div class="field" id="settingsAPIKeyField">
       <label for="settingsKey">OpenAI API key</label>
       <input id="settingsKey" type="password" autocomplete="new-password" maxlength="512" placeholder="Paste a new API key">
     </div>
@@ -88,7 +107,7 @@
     <div id="apiKeysList" aria-live="polite"></div>
   </section>
 </section>
-<section id="devicePage" class="page"><button class="back-btn" onclick="navigate('devices')"><i class="fa-solid fa-arrow-left"></i> All devices</button><div class="detail-hero glass"><div class="detail-identity"><div id="detailOSBadge" class="os-badge"><i id="detailOSIcon" class="fa-solid fa-computer"></i></div><div><div class="eyebrow" id="detailPlatform">Device overview</div><h1 id="detailTitle" style="font-size:29px;margin:5px 0"></h1><div id="detailId" class="detail-id"></div><div id="detailStatus" class="device-meta"></div></div></div><div id="detailActions" class="hero-actions"></div></div><div id="detailFacts" class="detail-facts"></div><section class="panel glass"><div class="panel-head"><h2>Hardware telemetry</h2><span class="hint">Latest agent report · every 60 seconds</span></div><div id="hardwareTelemetry" class="form-grid"></div></section><p class="hint" id="rustDeskSetup"></p><section class="panel glass"><h2>SSH access</h2><p id="sshState" class="hint"></p>
+<section id="devicePage" class="page"><button class="back-btn" onclick="navigate('devices')"><i class="fa-solid fa-arrow-left"></i> All devices</button><details class="glass" id="assetPanel"><summary>Asset inventory</summary><div id="assetContent"></div></details><div class="detail-hero glass"><div class="detail-identity"><div id="detailOSBadge" class="os-badge"><i id="detailOSIcon" class="fa-solid fa-computer"></i></div><div><div class="eyebrow" id="detailPlatform">Device overview</div><h1 id="detailTitle" style="font-size:29px;margin:5px 0"></h1><div id="detailId" class="detail-id"></div><div id="detailStatus" class="device-meta"></div></div></div><div id="detailActions" class="hero-actions"></div></div><div id="detailFacts" class="detail-facts"></div><section class="panel glass"><div class="panel-head"><h2>Hardware telemetry</h2><span class="hint">Latest agent report · every 60 seconds</span></div><div id="hardwareTelemetry" class="form-grid"></div></section><p class="hint" id="rustDeskSetup"></p><section class="panel glass"><h2>SSH access</h2><p id="sshState" class="hint"></p>
   <div class="field-row">
     <div class="field"><label for="sshAddress">Private address</label><select id="sshAddress"></select></div>
     <div class="field"><label for="sshUser">Endpoint username</label><input id="sshUser" autocomplete="off"></div>
@@ -98,7 +117,7 @@
   <button class="btn small" onclick="sshAction(true)">Copy public key setup command</button>
   <p class="hint">Use a private network or VPN and an SSH account you already administer. Public key setup requires an existing authorized login. Verify the host fingerprint in your SSH client.</p>
   <input id="sshCommand" class="control hidden" readonly aria-label="SSH command" style="width:100%">
-</section><div class="panel glass"><div class="panel-head"><div><h2>Usage over time</h2><div id="historyRange" class="muted" style="font-size:10px">Recent resource samples</div></div><div class="range-control"><button class="range-btn active" data-range="1h" onclick="setRange('1h')">1H</button><button class="range-btn" data-range="3h" onclick="setRange('3h')">3H</button><button class="range-btn" data-range="24h" onclick="setRange('24h')">24H</button><button class="range-btn" data-range="1w" onclick="setRange('1w')">1W</button><button class="range-btn" data-range="1m" onclick="setRange('1m')">1M</button></div></div><div id="chartGrid" class="chart-grid"></div><p id="historyEmpty" class="hint hidden">No usage history has been recorded yet. Long-range history starts when the updated server is deployed.</p></div><div class="panel glass"><div class="panel-head"><div><h2>Network traffic</h2><div class="muted" style="font-size:10px">Interface byte-counter deltas · virtual interfaces can overlap</div></div></div><div id="networkAnalytics" class="chart-grid"></div></div><section class="panel glass"><div class="panel-head"><div><h2>Device logs</h2><div id="logStatus" class="muted" style="font-size:10px">Recent warnings and errors from the endpoint</div></div><button class="btn small" onclick="analyzeThreats()" id="analyzeButton"><i class="fa-solid fa-shield-halved"></i> Analyze with OpenAI</button></div><p class="hint">Analysis is only sent when you click. Selected recent resource summaries and endpoint warning/error logs are sent to your configured OpenAI API; logs may contain sensitive text. AI output is triage guidance, not antivirus confirmation.</p><div id="threatAnalysis" class="hint"></div><div id="deviceLogs" class="scroll-list"></div></section><section id="securityPanel" class="panel glass"><div class="panel-head"><div><h2>Security posture</h2><div class="muted" style="font-size:10px">ISO/IEC 27002:2022 aligned endpoint signals · not a certification or compliance audit</div></div><div id="securityScore" class="security-score">Not assessed</div></div><div class="security-meter"><div id="securityMeterFill" class="security-meter-fill"></div></div><div id="securityCoverage" class="hint" style="margin:8px 0 12px"></div><div id="securityChecks" class="security-checks"></div></section><div class="inventory-grid"><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-microchip" style="color:var(--blue)"></i> Running processes</h3><span id="processCount" class="pill"></span></div><div id="processList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-gears" style="color:var(--cyan)"></i> Running services</h3><span id="serviceCount" class="pill"></span></div><div id="serviceList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-network-wired" style="color:var(--green)"></i> Network interfaces</h3><span class="muted" style="font-size:10px">Cumulative since boot</span></div><div id="networkList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-terminal" style="color:var(--blue)"></i> Remote jobs</h3></div><div id="deviceJobs" class="scroll-list"></div></div></div></section>
+</section><div class="panel glass"><div class="panel-head"><div><h2>Usage over time</h2><div id="historyRange" class="muted" style="font-size:10px">Recent resource samples</div></div><div class="range-control"><button class="range-btn active" data-range="1h" onclick="setRange('1h')">1H</button><button class="range-btn" data-range="3h" onclick="setRange('3h')">3H</button><button class="range-btn" data-range="24h" onclick="setRange('24h')">24H</button><button class="range-btn" data-range="1w" onclick="setRange('1w')">1W</button><button class="range-btn" data-range="1m" onclick="setRange('1m')">1M</button></div></div><div id="chartGrid" class="chart-grid"></div><p id="historyEmpty" class="hint hidden">No usage history has been recorded yet. Long-range history starts when the updated server is deployed.</p></div><div class="panel glass"><div class="panel-head"><div><h2>Network traffic</h2><div class="muted" style="font-size:10px">Interface byte-counter deltas · virtual interfaces can overlap</div></div></div><div id="networkAnalytics" class="chart-grid"></div></div><section class="panel glass"><div class="panel-head"><div><h2>Device logs</h2><div id="logStatus" class="muted" style="font-size:10px">Recent warnings and errors from the endpoint</div></div><button class="btn small" onclick="analyzeThreats()" id="analyzeButton"><i class="fa-solid fa-shield-halved"></i> Analyze with AI</button></div><p class="hint">Analysis is only sent when you click. Selected recent resource summaries and endpoint warning/error logs are sent to the selected AI provider; logs may contain sensitive text. The provider choice controls whether API credits or your ChatGPT plan allowance is used. AI output is triage guidance, not antivirus confirmation. A suggested DNS cache repair can be dispatched only after a human operator clicks approve.</p><div id="threatAnalysis" class="hint"></div><div id="deviceLogs" class="scroll-list"></div></section><section id="securityPanel" class="panel glass"><div class="panel-head"><div><h2>Security posture</h2><div class="muted" style="font-size:10px">ISO/IEC 27002:2022 aligned endpoint signals · not a certification or compliance audit</div></div><div id="securityScore" class="security-score">Not assessed</div></div><div class="security-meter"><div id="securityMeterFill" class="security-meter-fill"></div></div><div id="securityCoverage" class="hint" style="margin:8px 0 12px"></div><div id="securityChecks" class="security-checks"></div></section><div class="inventory-grid"><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-microchip" style="color:var(--blue)"></i> Running processes</h3><span id="processCount" class="pill"></span></div><div id="processList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-gears" style="color:var(--cyan)"></i> Running services</h3><span id="serviceCount" class="pill"></span></div><div id="serviceList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-network-wired" style="color:var(--green)"></i> Network interfaces</h3><span class="muted" style="font-size:10px">Cumulative since boot</span></div><div id="networkList" class="scroll-list"></div></div><div class="panel glass"><div class="panel-head"><h3><i class="fa-solid fa-terminal" style="color:var(--blue)"></i> Remote jobs</h3></div><div id="deviceJobs" class="scroll-list"></div></div></div></section>
 </main></div></div>
 <div id="commandModal" class="modal hidden" onclick="if(event.target===this)closeCommandModal()"><div class="modal-card glass"><div class="modal-head"><div><div class="eyebrow">Remote operation</div><h2 id="modalDeviceTitle">Run a command</h2></div><button class="btn small" onclick="closeCommandModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="field"><label>Command</label><input id="commandInput" placeholder="Enter a command for the selected online device"></div><p class="hint">Commands run with the agent’s user permissions. Use only on devices you administer.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" onclick="closeCommandModal()">Cancel</button><button class="btn primary" onclick="sendRemoteCommand()">Dispatch command</button></div><p id="cmdNotification" class="hint" style="margin:12px 0 0"></p></div></div><div id="toast" class="toast hidden"></div>
 <script>
@@ -108,6 +127,8 @@ const byId = id => document.getElementById(id);
 
 let openAIConfigured = false;
 let modelListRequest;
+let codexConfigured = false;
+let activeAIProvider = 'api_key';
 
 function selectOpenAIModel(model) {
   if (model) byId('settingsModel').value = model;
@@ -125,11 +146,16 @@ async function loadOpenAIModels() {
   picker.disabled = true;
   picker.replaceChildren(new Option('Choose a model', ''));
   suggestions.replaceChildren();
-  if (!openAIConfigured) {
+  const selectedProvider = byId('settingsProvider').value;
+  if (selectedProvider === 'api_key' && !openAIConfigured) {
     status.textContent = 'Save an API key to load available models.';
     return;
   }
-  status.textContent = 'Loading models from OpenAI…';
+  if (selectedProvider === 'codex' && !codexConfigured) {
+    status.textContent = 'Sign in with ChatGPT to load models available to that account.';
+    return;
+  }
+  status.textContent = selectedProvider === 'codex' ? 'Loading models available to the signed-in account…' : 'Loading models from OpenAI…';
   try {
     const response = await fetch('/api/settings/openai/models', {headers:auth(), signal:request.signal});
     if (!response.ok) throw Error((await response.text()).trim());
@@ -143,8 +169,8 @@ async function loadOpenAIModels() {
     if (models.includes(current)) picker.value = current;
     picker.disabled = models.length === 0;
     status.textContent = models.length
-      ? `${models.length} models available to this key. Choose a text model that supports the Responses API, then save.`
-      : 'OpenAI returned no models for this key.';
+      ? `${models.length} models available to ${selectedProvider === 'codex' ? 'this ChatGPT account' : 'this key'}. Choose a model, then save.`
+      : 'No models are available for the selected provider.';
     if (models.length && !models.includes(current)) {
       status.textContent += ' The current model is absent from the list.';
     }
@@ -157,11 +183,14 @@ async function loadOpenAIModels() {
 
 function showSettings(values) {
   openAIConfigured = values.openai_configured;
+  activeAIProvider = values.provider || 'api_key';
+  byId('settingsProvider').value = activeAIProvider;
   byId('settingsModel').value = values.model;
   byId('settingsRelay').value = values.rustdesk_host;
   byId('settingsRelayKey').value = values.rustdesk_key;
   byId('settingsKey').value = '';
   showOpenAIKeyState(values.openai_configured);
+  changeAIProvider(activeAIProvider);
   byId('settingsServerStatus').textContent =
     `Hermes API token ${values.hermes_configured ? 'configured' : 'missing'} · Secure session cookie ${values.secure_cookie ? 'enabled' : 'disabled'}`;
 }
@@ -303,6 +332,7 @@ async function copyNewAPIKey() {
 async function saveSettings(event) {
   event.preventDefault();
   const body = {
+    provider: byId('settingsProvider').value,
     model: byId('settingsModel').value.trim(),
     rustdesk_host: byId('settingsRelay').value.trim(),
     rustdesk_key: byId('settingsRelayKey').value.trim()
@@ -333,6 +363,83 @@ function showOpenAIKeyState(configured) {
   byId('settingsKeyStatus').textContent = configured ? 'API key configured on the server.' : 'No API key saved on the server.';
 }
 
+function changeAIProvider(provider) {
+  activeAIProvider = provider === 'codex' ? 'codex' : 'api_key';
+  byId('codexSettings').classList.toggle('hidden', activeAIProvider !== 'codex');
+  byId('openAIKeyHeading').classList.toggle('hidden', activeAIProvider !== 'api_key');
+  for (const id of ['settingsAPIKeyField','settingsSaveKey','settingsRemoveKey','settingsKeyStatus','settingsKeyTransport']) {
+    const element = byId(id);
+    if (element) element.classList.toggle('hidden', activeAIProvider !== 'api_key');
+  }
+  void loadOpenAIModels();
+}
+
+async function loadCodexStatus() {
+  try {
+    const response = await fetch('/api/settings/codex/status', {headers:auth(), cache:'no-store'});
+    if (!response.ok) throw Error((await response.text()).trim());
+    const value = await response.json();
+    codexConfigured = value.configured === true;
+    byId('codexLogoutButton').disabled = !codexConfigured;
+    byId('codexStatus').textContent = codexConfigured
+      ? `Connected${value.email ? ` as ${value.email}` : ''}${value.plan_type ? ` · ${value.plan_type} plan` : ''}.`
+      : 'No ChatGPT account is connected.';
+    if (activeAIProvider === 'codex') void loadOpenAIModels();
+  } catch (error) {
+    codexConfigured = false;
+    byId('codexStatus').textContent = error.message;
+  }
+}
+
+async function startCodexLogin() {
+  const button = byId('codexLoginButton');
+  button.disabled = true;
+  byId('codexStatus').textContent = 'Starting secure sign-in…';
+  byId('codexDevicePrompt').classList.add('hidden');
+  try {
+    const response = await fetch('/api/settings/codex/login', {method:'POST', headers:auth()});
+    if (!response.ok) throw Error((await response.text()).trim());
+    const login = await response.json();
+    byId('codexDeviceLink').href = login.verification_url;
+    byId('codexDeviceCode').textContent = login.user_code;
+    byId('codexDevicePrompt').classList.remove('hidden');
+    window.open(login.verification_url, '_blank', 'noopener,noreferrer');
+    byId('codexStatus').textContent = 'Finish signing in in the OpenAI page. This screen will update when it succeeds.';
+    const started = Date.now();
+    while (Date.now() - started < 5 * 60 * 1000) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      await loadCodexStatus();
+      if (codexConfigured) {
+        byId('codexStatus').textContent = 'ChatGPT connected. Choose a Codex model and save settings.';
+        byId('settingsProvider').value = 'codex';
+        changeAIProvider('codex');
+        return;
+      }
+    }
+    byId('codexStatus').textContent = 'Sign-in timed out. Start again when you are ready.';
+  } catch (error) {
+    byId('codexStatus').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function logoutCodex() {
+  if (!confirm('Disconnect the ChatGPT account from PulseRMM?')) return;
+  const button = byId('codexLogoutButton');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/settings/codex/logout', {method:'POST', headers:auth()});
+    if (!response.ok) throw Error((await response.text()).trim());
+    codexConfigured = false;
+    await loadCodexStatus();
+    void loadOpenAIModels();
+  } catch (error) {
+    byId('codexStatus').textContent = error.message;
+    button.disabled = false;
+  }
+}
+
 async function saveOpenAIKey(remove = false) {
   const input = byId('settingsKey');
   const key = input.value.trim();
@@ -348,11 +455,11 @@ async function saveOpenAIKey(remove = false) {
   try {
     const current = await fetch('/api/settings', {headers:auth(), cache:'no-store'});
     if (!current.ok) throw Error((await current.text()).trim());
-    const {model, rustdesk_host, rustdesk_key} = await current.json();
+    const {provider, model, rustdesk_host, rustdesk_key} = await current.json();
     const saved = await fetch('/api/settings', {
       method:'PUT',
       headers:{...auth(),'Content-Type':'application/json'},
-      body:JSON.stringify({model, rustdesk_host, rustdesk_key, openai_key:remove ? '' : key})
+      body:JSON.stringify({provider, model, rustdesk_host, rustdesk_key, openai_key:remove ? '' : key})
     });
     if (!saved.ok) throw Error((await saved.text()).trim());
     const {openai_configured} = await saved.json();
@@ -431,7 +538,36 @@ function deviceSecuritySummary(checks=[]){let known=checks.filter(c=>c.status===
 function meter(label,pct){return`<div class="meter"><span>${label}</span><div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div><span style="text-align:right">${Math.round(pct)}%</span></div>`}
 async function openDevice(encoded){let id=decodeURIComponent(encoded);currentDevice=devicesCache.find(d=>d.device_id===id)||{device_id:id};navigate('device');document.getElementById('sshUser').value='';document.getElementById('sshPort').value='22';document.getElementById('sshCommand').classList.add('hidden');await loadDevice(id,true)}
 async function loadDevice(id,scroll){try{let r=await fetch('/api/devices/'+encodeURIComponent(id)+'?range='+encodeURIComponent(currentRange),{headers:auth()});if(r.status===401){logout();return}if(!r.ok)throw Error('Device details unavailable');let x=await r.json();if(currentDevice?.device_id!==id)return;currentDevice=x.device;currentHistory=x.history||[];let lr=await fetch(`/api/devices/${encodeURIComponent(id)}/logs?hours=24&limit=100`,{headers:auth()});let logs=lr.ok?await lr.json():[];if(currentDevice?.device_id!==id)return;currentLogs=logs;renderDevice(x);if(scroll)window.scrollTo({top:0,behavior:'smooth'})}catch(e){toast(e.message)}}
-function renderDevice(x){let d=x.device,os=osInfo(d.os),badge=document.getElementById('detailOSBadge');badge.style.color=os.color;document.getElementById('detailOSIcon').className=os.icon;document.getElementById('detailPlatform').textContent=`${os.label} · ${d.platform||d.arch||''}`;document.getElementById('detailTitle').textContent=d.hostname||'Unknown device';document.getElementById('detailId').textContent=d.device_id;document.getElementById('crumbPage').textContent=d.hostname||'Device details';let online=d.status==='online';document.getElementById('detailStatus').innerHTML=`<span class="pill" style="color:${online?'var(--green)':'var(--red)'}"><i class="dot" style="display:inline-block;margin-right:5px"></i>${online?'Online':'Offline'}</span><span class="pill">${esc(d.arch||'')}</span><span class="pill">Last check-in ${d.last_seen?new Date(d.last_seen).toLocaleString():'—'}</span>`;document.getElementById('detailFacts').innerHTML=[['Processor',`${d.cpu_model||'Unknown'} · ${d.cpu_count||0} cores`],['Memory',`${fmtBytes(d.used_ram)} / ${fmtBytes(d.total_ram)}`],['Storage',`${fmtBytes(d.used_disk)} / ${fmtBytes(d.total_disk)}`],['Uptime',`${Math.floor((d.uptime||0)/86400)}d ${Math.floor(((d.uptime||0)%86400)/3600)}h`],['IP address',(d.ip_addresses||[]).join(', ')||'Not reported'],['Operating system',`${d.platform||d.os} (${d.arch})`],['RustDesk ID',d.rustdesk_id||'Not configured'],['Inventory updated',d.last_seen?new Date(d.last_seen).toLocaleString():'Never']].map(([a,b])=>`<div class="fact glass"><div class="fact-label">${a}</div><div class="fact-value">${esc(b)}</div></div>`).join('');document.getElementById('detailActions').innerHTML=`<button class="btn" onclick="openCommandModal(currentDevice.device_id,currentDevice.hostname)" ${!online?'disabled':''}><i class="fa-solid fa-terminal"></i> Run command</button>${d.rustdesk_id?`<button class="btn primary" onclick="openSupportSession('${encodeURIComponent(d.device_id).replaceAll("'",'%27')}','${encodeURIComponent(d.rustdesk_id).replaceAll("'",'%27')}')"><i class="fa-solid fa-headset"></i> Connect</button>`:''}`;renderAccess(d);renderInventory(d);renderHardwareTelemetry(d);renderDeviceJobs(x.jobs||[]);renderSecurity(d.security_checks||[]);renderLogs(d.log_collection_status||'unknown');drawCharts()}
+function renderAssets(d) {
+ const target = document.getElementById('assetContent');
+ target.replaceChildren();
+ const add = (parent, tag, text) => {
+   const el = document.createElement(tag);
+   el.textContent = text;
+   parent.appendChild(el);
+   return el;
+ };
+ add(target, 'p', d.rustdesk_id ? 'RustDesk ID reported: ' + d.rustdesk_id : 'RustDesk ID has not been reported');
+ const assets = d.assets;
+ if (!assets) { add(target, 'p', 'Awaiting inventory from an updated agent.'); return; }
+ const collected = new Date(assets.collected_at);
+ const stale = Date.now() - collected.getTime() > 7200000;
+ add(target, 'p', 'Collected ' + collected.toLocaleString() + (stale ? ' (stale)' : ''));
+ for (const [key, label] of Object.entries({disks:'Disks',volumes:'Mounted volumes',software:'Installed packages and applications',available_package_updates:'Available updates from local package metadata'})) {
+   const category = assets[key];
+   if (!category) continue;
+   const section = document.createElement('details');
+   target.appendChild(section);
+   const rows = category.items || [];
+   add(section, 'summary', label + ' · ' + category.status + ' · ' + rows.length);
+   section.ontoggle = () => {
+     if (!section.open || section.childElementCount > 1) return;
+     const list = add(section, 'ul', '');
+     for (const row of rows) add(list, 'li', [row.name, row.value, row.total_bytes ? fmtBytes(row.free_bytes || 0) + ' free of ' + fmtBytes(row.total_bytes) : ''].filter(Boolean).join(' · '));
+   };
+ }
+}
+function renderDevice(x){renderAssets(x.device);let d=x.device,os=osInfo(d.os),badge=document.getElementById('detailOSBadge');badge.style.color=os.color;document.getElementById('detailOSIcon').className=os.icon;document.getElementById('detailPlatform').textContent=`${os.label} · ${d.platform||d.arch||''}`;document.getElementById('detailTitle').textContent=d.hostname||'Unknown device';document.getElementById('detailId').textContent=d.device_id;document.getElementById('crumbPage').textContent=d.hostname||'Device details';let online=d.status==='online';document.getElementById('detailStatus').innerHTML=`<span class="pill" style="color:${online?'var(--green)':'var(--red)'}"><i class="dot" style="display:inline-block;margin-right:5px"></i>${online?'Online':'Offline'}</span><span class="pill">${esc(d.arch||'')}</span><span class="pill">Last check-in ${d.last_seen?new Date(d.last_seen).toLocaleString():'—'}</span>`;document.getElementById('detailFacts').innerHTML=[['Agent mode',[d.agent_mode,d.agent_access].filter(Boolean).join(' · ')||'Not reported by agent'],['Processor',`${d.cpu_model||'Unknown'} · ${d.cpu_count||0} cores`],['Memory',`${fmtBytes(d.used_ram)} / ${fmtBytes(d.total_ram)}`],['Storage',`${fmtBytes(d.used_disk)} / ${fmtBytes(d.total_disk)}`],['Uptime',`${Math.floor((d.uptime||0)/86400)}d ${Math.floor(((d.uptime||0)%86400)/3600)}h`],['IP address',(d.ip_addresses||[]).join(', ')||'Not reported'],['Operating system',`${d.platform||d.os} (${d.arch})`],['RustDesk ID',d.rustdesk_id||'Not configured'],['Telemetry updated',d.last_seen?new Date(d.last_seen).toLocaleString():'Never']].map(([a,b])=>`<div class="fact glass"><div class="fact-label">${a}</div><div class="fact-value">${esc(b)}</div></div>`).join('');document.getElementById('detailActions').innerHTML=`<button class="btn" onclick="openCommandModal(currentDevice.device_id,currentDevice.hostname)" ${!online||d.agent_mode==='telemetry-only'?'disabled':''}><i class="fa-solid fa-terminal"></i> Run command</button>${d.rustdesk_id?`<button class="btn primary" onclick="openSupportSession('${encodeURIComponent(d.device_id).replaceAll("'",'%27')}','${encodeURIComponent(d.rustdesk_id).replaceAll("'",'%27')}')"><i class="fa-solid fa-headset"></i> Connect</button>`:''}`;renderAccess(d);renderInventory(d);renderHardwareTelemetry(d);renderDeviceJobs(x.jobs||[]);renderSecurity(d.security_checks||[]);renderLogs(d.log_collection_status||'unknown');drawCharts()}
 function setRange(range){currentRange=range;document.querySelectorAll('.range-btn').forEach(b=>b.classList.toggle('active',b.dataset.range===range));if(currentDevice)loadDevice(currentDevice.device_id,false)}
 function downsampleHistory(rows,maxPoints=300){if(rows.length<=maxPoints)return rows;let out=[],step=(rows.length-1)/(maxPoints-1);for(let i=0;i<maxPoints;i++)out.push(rows[Math.round(i*step)]);return out}
 function drawCharts(){let rows=downsampleHistory(currentHistory);document.getElementById('historyRange').textContent=rows.length?`${currentRange.toUpperCase()} · ${rows.length} plotted points · ${new Date(rows[0].recorded_at).toLocaleString()} – ${new Date(rows[rows.length-1].recorded_at).toLocaleString()}`:`No samples in this time range`;document.getElementById('historyEmpty').classList.toggle('hidden',rows.length>0);let configs=[['CPU','cpu_percent','#9aafff'],['Memory','ram_percent','#72d9e7'],['Storage','disk_percent','#78ddb0']];document.getElementById('chartGrid').innerHTML=configs.map(([label,key,color])=>chartCard(label,key,color,rows)).join('')+usageBytesCard('Memory used','used_ram','#72d9e7',rows)+usageBytesCard('Disk used','used_disk','#78ddb0',rows);drawNetwork(rows)}
@@ -441,10 +577,10 @@ function networkLine(rows){let vals=rows.map(r=>(Number(r.bytes_in)||0)+(Number(
 
 function chartCard(label,key,color,rows){let values=rows.map(r=>Math.max(0,Math.min(100,Number(r[key])||0))),w=320,h=105,p=8;let points=values.map((v,i)=>`${p+(values.length<2?0:i*(w-2*p)/(values.length-1))},${h-p-v*(h-2*p)/100}`).join(' ');let area=values.length?`${p},${h-p} ${points} ${w-p},${h-p}`:'';let latest=values.length?Math.round(values[values.length-1]):0;return`<div class="chart-card glass" style="--chart-color:${color}"><div class="chart-title"><span>${label}</span><i class="fa-solid fa-chart-line"></i></div><div class="chart-current">${latest}<span style="font-size:12px;color:#8290a5">%</span></div><svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line class="chart-gridline" x1="0" y1="8" x2="320" y2="8"/><line class="chart-gridline" x1="0" y1="50" x2="320" y2="50"/><line class="chart-gridline" x1="0" y1="97" x2="320" y2="97"/><polygon class="chart-area" points="${area}"/><polyline class="chart-line" points="${points}"/></svg></div>`}
 function renderSecurity(checks){let known=checks.filter(c=>c.status==='pass'||c.status==='fail'),passed=known.filter(c=>c.status==='pass').length,score=known.length?Math.round(passed*100/known.length):null;let label=score===null?'Not assessed':known.length<3?`${score}% · limited evidence`:score>=90?`${score}% · strong`:score>=70?`${score}% · moderate`:`${score}% · needs attention`;document.getElementById('securityScore').textContent=label;document.getElementById('securityMeterFill').style.width=score===null?'0%':`${score}%`;document.getElementById('securityCoverage').textContent=checks.length?`Evidence coverage: ${known.length} of ${checks.length} checks evaluated. Unknown checks are excluded from the score.`:'No security evidence reported. Update the endpoint agent to enable these checks.';document.getElementById('securityChecks').innerHTML=checks.length?checks.map(c=>`<div class="security-check"><div class="security-check-head"><span>${esc(c.name)}</span><span class="check-${esc(c.status)}">${esc(c.status).toUpperCase()}</span></div><div class="security-check-evidence">${esc(c.control)} · ${esc(c.evidence||'No evidence')}</div></div>`).join(''):'<p class="hint">Security checks will appear after the endpoint agent is updated.</p>'}
-function renderHardwareTelemetry(d){const root=document.getElementById('hardwareTelemetry');if(!root)return;const temps=d.temperatures||[],cores=d.cpu_core_speeds||[],boost=({boosting:'Boosting observed',not_boosting:'Not boosting at last sample',disabled:'Boost disabled',unavailable:'Unavailable'})[d.cpu_boost_state]||'Unavailable';const throttle=({detected:'Throttling observed since prior sample',not_detected:'No new throttle event since prior sample',not_yet_observed:'Waiting for a second sample',unavailable:'Unavailable on this OS/hardware'})[d.thermal_throttle_state]||'Unavailable';const card=(title,body)=>`<div class="panel glass"><h3>${title}</h3>${body}</div>`;root.innerHTML=card('CPU boost',`<p>${esc(boost)}</p>`)+card('Thermal throttling',`<p>${esc(throttle)}</p><p class="hint">Throttle status is based on OS counters and may be unavailable without hardware support.</p>`)+card('Per-core frequency',cores.length?`<div class="scroll-list">${cores.map(c=>`<div class="list-row"><span>Core ${Number(c.core)+1}</span><span>${Number(c.mhz).toFixed(0)} MHz</span></div>`).join('')}</div>`:'<p class="hint">Frequency data unavailable.</p>')+card('Temperature sensors',temps.length?`<div class="scroll-list">${temps.map(t=>`<div class="list-row"><span>${esc(t.sensor_key)} <small class="muted">${esc(t.kind||'sensor')}</small></span><span>${Number(t.celsius).toFixed(1)} °C</span></div>`).join('')}</div><p class="hint">Storage temperatures appear when the OS exposes drive sensors. SMART data may require separate privileged setup.</p>`:'<p class="hint">No temperature sensors reported. Sensor access depends on OS, hardware and permissions.</p>')}
+function renderHardwareTelemetry(d){const root=document.getElementById('hardwareTelemetry');if(!root)return;const temps=d.temperatures||[],cores=d.cpu_core_speeds||[],boost=({boosting:'Boosting observed',not_boosting:'Not boosting at last sample',disabled:'Boost disabled',enabled:'Boost enabled · activity unavailable',unavailable:'Unavailable'})[d.cpu_boost_state]||'Unavailable';const throttle=({detected:'Throttling observed since prior sample',not_detected:'No new throttle event since prior sample',not_yet_observed:'Waiting for a second sample',unavailable:'Unavailable on this OS/hardware'})[d.thermal_throttle_state]||'Unavailable';const card=(title,body)=>`<div class="panel glass"><h3>${title}</h3>${body}</div>`;root.innerHTML=card('CPU boost',`<p>${esc(boost)}</p>`)+card('Thermal throttling',`<p>${esc(throttle)}</p><p class="hint">Throttle status is based on OS counters and may be unavailable without hardware support.</p>`)+card('Per-core frequency',cores.length?`<div class="scroll-list">${cores.map(c=>`<div class="list-row"><span>${c.label?'Processor '+esc(c.label):'CPU '+Number(c.core)}</span><span>${Number(c.mhz).toFixed(0)} MHz</span></div>`).join('')}</div>`:'<p class="hint">No frequency reported. Older agents and some virtual machines omit this field.</p>')+card('Temperature sensors',temps.length?`<div class="scroll-list">${temps.map(t=>`<div class="list-row"><span>${esc(t.sensor_key)} <small class="muted">${esc(t.kind||'sensor')}</small></span><span>${Number(t.celsius).toFixed(1)} °C</span></div>`).join('')}</div><p class="hint">Storage temperatures appear when the OS exposes drive sensors. SMART data may require separate privileged setup.</p>`:`<p class="hint">${esc(({permission_denied:'OS denied access to the sensor provider.',no_sensors_exposed:'No usable sensors exposed by the OS.',collection_unavailable:'The OS sensor query failed.'})[d.temperature_status]||'No temperature data in this report.')}</p>`)}
 function renderInventory(d){let p=d.processes||[],s=d.services||[],n=d.network||[];document.getElementById('processCount').textContent=`${p.length} processes`;document.getElementById('serviceCount').textContent=`${s.length} services`;document.getElementById('processList').innerHTML=p.length?p.map(x=>`<div class="list-row"><span><i class="fa-solid fa-microchip muted" style="margin-right:8px"></i>${esc(x.name)} <span class="muted">#${x.pid}</span></span><span class="muted">${Number(x.cpu_percent||0).toFixed(1)}% · ${fmtBytes(x.memory_bytes)}</span></div>`).join(''):'<p class="hint">No process data in latest check-in.</p>';document.getElementById('serviceList').innerHTML=s.length?s.map(x=>`<div class="list-row"><span>${esc(x.name)}</span><span style="color:var(--green)">${esc(x.status)}</span></div>`).join(''):'<p class="hint">No services reported.</p>';document.getElementById('networkList').innerHTML=n.length?n.map(x=>`<div class="list-row"><span><i class="fa-solid fa-wifi muted" style="margin-right:8px"></i>${esc(x.name)}</span><span class="muted">↑ ${fmtBytes(x.bytes_sent)} · ↓ ${fmtBytes(x.bytes_recv)}</span></div>`).join(''):'<p class="hint">No network data reported.</p>'}
 function renderLogs(status){document.getElementById('logStatus').textContent=`Collection: ${status.replaceAll('_',' ')} · latest 24 hours`;document.getElementById('deviceLogs').innerHTML=currentLogs.length?currentLogs.map(x=>`<div class="log-entry"><div class="log-meta"><span class="log-level-${esc(x.level)}">${esc(x.level.toUpperCase())}</span><span>${esc(x.source||'system')}</span><span>${new Date(x.recorded_at).toLocaleString()}</span></div><div class="log-message">${esc(x.message)}</div></div>`).join(''):`<p class="hint">No endpoint warning/error logs received. Updated agents collect Linux journal warnings/errors; system journal permissions can limit coverage.</p>`}
-async function analyzeThreats(){if(!currentDevice)return;let out=document.getElementById('threatAnalysis'),button=document.getElementById('analyzeButton');out.textContent='Sending selected telemetry and recent logs for analysis…';button.disabled=true;try{let r=await fetch(`/api/devices/${encodeURIComponent(currentDevice.device_id)}/analyze`,{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({range:currentRange})});let raw=await r.text(),x={};try{x=JSON.parse(raw)}catch{}if(!r.ok)throw Error(x.error||raw||'Analysis unavailable');out.textContent=x.analysis||'No analysis returned.';out.className='analysis-result'}catch(e){out.textContent=e.message;out.className='hint'}finally{button.disabled=false}}
+async function analyzeThreats(){if(!currentDevice)return;let out=document.getElementById('threatAnalysis'),button=document.getElementById('analyzeButton');out.textContent='Sending selected telemetry and recent logs for analysis…';button.disabled=true;try{let r=await fetch(`/api/devices/${encodeURIComponent(currentDevice.device_id)}/analyze`,{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({range:currentRange})});let raw=await r.text(),x={};try{x=JSON.parse(raw)}catch{}if(!r.ok)throw Error(x.error||raw||'Analysis unavailable');out.textContent=x.analysis||'No analysis returned.';out.className='analysis-result';if(x.recommended_fix==='flush-dns'){let fix=document.createElement('button');fix.className='btn small';fix.style.marginTop='10px';fix.textContent='Approve & run DNS cache repair';fix.title='Runs the fixed, allowlisted DNS cache flush command on this device';fix.onclick=async()=>{if(!currentDevice)return;fix.disabled=true;fix.textContent='Dispatching…';try{let approved=await fetch('/api/v1/actions/ai-approve',{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({device_id:currentDevice.device_id,kind:'flush-dns',consent:true})});let body=await approved.json().catch(()=>({}));if(!approved.ok)throw Error(body.error||'Repair could not be dispatched');fix.textContent='Repair dispatched · job '+body.job_id;fix.disabled=true}catch(e){fix.disabled=false;fix.textContent='Approve & run DNS cache repair';toast(e.message)}};out.appendChild(document.createElement('br'));out.appendChild(fix)}}catch(e){out.textContent=e.message;out.className='hint'}finally{button.disabled=false}}
 function renderDeviceJobs(jobs){document.getElementById('deviceJobs').innerHTML=jobs.length?jobs.slice(0,20).map(j=>`<details class="list-row"><summary>${esc(j.command)} <span class="pill">${esc(j.status)}</span></summary><pre class="hint">${esc(j.output||j.error||'Waiting for result')}</pre></details>`).join(''):'<p class="hint">No remote jobs yet.</p>'}
 function buildOSOptions(){document.getElementById('osOptions').innerHTML=OS_CHOICES.map(([v,l,icon],i)=>`<button class="os-option ${i===1?'selected':''}" data-os="${v}" onclick="selectOS('${v}')"><i class="${icon}"></i> ${l}</button>`).join('');document.getElementById('deployCommand').value='';document.getElementById('deployTitle').textContent='Linux · x64'}
 async function selectOS(value){document.querySelectorAll('.os-option').forEach(b=>b.classList.toggle('selected',b.dataset.os===value));let choice=OS_CHOICES.find(x=>x[0]===value);if(!choice)return;let [platform,arch]=value.split('-'),icon=choice[2],status=byId('deployStatus');byId('deployIcon').className=icon;byId('deployTitle').textContent=choice[1];byId('deployCommand').value='';status.textContent='Creating a one-time enrollment link…';try{let response=await fetch('/api/enrollment-token',{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({os:platform==='mac'?'darwin':platform,arch:arch||'amd64'})});if(!response.ok)throw Error((await response.text()).trim());let {token:enrollmentToken}=await response.json(),q=platform==='windows'?'os=windows':`os=${platform==='mac'?'darwin':platform}&arch=${arch}`,url=`${location.origin}/downloads/get?${q}`;byId('deployCommand').value=platform==='windows'?`$p = Join-Path $env:TEMP 'rmm-agent.exe'; Invoke-WebRequest -UseBasicParsing -Headers @{ 'X-Enrollment-Token' = '${enrollmentToken}' } -Uri '${url}' -OutFile $p; if ($?) { Start-Process -FilePath $p}`:`d="\${XDG_CACHE_HOME:-$HOME/.cache}/pulsermm" && mkdir -p "$d" && stage="$(mktemp -d "$d/install.XXXXXXXX")" && p="$stage/rmm-agent-install" && curl -fsSL -H 'X-Enrollment-Token: ${enrollmentToken}' '${url}' -o "$p" && chmod 700 "$p" && "$p" && rm -f "$p" && rmdir "$stage"`;status.textContent='One-time command ready. Treat it as a credential; it expires after 24 hours and is claimed by the first device to connect.'}catch(error){status.textContent=error.message||'Could not create an enrollment link.'}}
