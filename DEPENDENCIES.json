@@ -57,7 +57,7 @@
     },
     {
       "module": "github.com/gorilla/websocket",
-      "version": "v1.5.3",
+      "version": "v1.5.4-0.20240701034025-d67f41855da4",
       "license_files": [
         "THIRD_PARTY_LICENSES/github.com_gorilla_websocket-LICENSE"
       ]
@@ -162,7 +162,7 @@
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.21.0",
+      "version": "v0.26.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_net-LICENSE"
       ]
