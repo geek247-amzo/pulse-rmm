@@ -4,7 +4,7 @@ Base URL: `https://YOUR_DOMAIN/api/v1`. Use normal hostname/certificate validati
 
 ## Authentication
 
-Create one named key per external agent/profile at `/manage.html` -> Agent API keys. Send `Authorization: Bearer $PULSERMM_API_KEY`. Keys are shown once, hash-stored, expire in 1–365 days and revoke immediately. Explicit scopes are required; optional customer IDs restrict object access. An empty customer restriction deliberately grants the selected scopes across all customers. Service keys cannot manage human accounts or issue/revoke keys.
+Create one named key per external agent/profile at `/manage.html#keys` -> Agent API keys. Send `Authorization: Bearer $PULSERMM_API_KEY`. Keys are shown once, hash-stored, expire in 1–365 days and revoke immediately. Explicit scopes are required; optional customer IDs restrict object access. An empty customer restriction deliberately grants the selected scopes across all customers. Service keys cannot manage human accounts or issue/revoke keys.
 
 First verify `GET /status` and compare the returned identity/scopes with the intended profile. Presence of an environment variable is not proof of identity. Never fall back to a different profile's or a shared token. Keys issued through the old `/api/admin/api-keys` UI remain legacy broad credentials; new issuance there is disabled. They do not gain access to this expanded API.
 
@@ -15,6 +15,65 @@ curl --fail --silent --show-error \
 ```
 
 Human sessions use `/api/login` with JSON `username`, `password`, and `otp` when enrolled. Responses include a session cookie and bearer token for the legacy console. Cookie-based mutations require `X-Pulse-CSRF: 1`. Session/credential secrets never appear in resource views. `/api/logout` revokes the current session. Login attempts are throttled.
+
+## Integration setup and examples
+
+Use the searchable reference at `/api-reference.html`. It reads the same [OpenAPI contract](../server/static/openapi-v1.json) as the key creator. Choose **Service key compatible** to exclude interactive routes. In Settings, choose **Manage API keys**, pick a customer and start with a preset. Customize the grants before issuing. The API accepts multiple IDs in `customers`. The page offers one customer or explicitly confirmed global access.
+
+| Preset | Initial grants |
+| --- | --- |
+| Fleet monitoring | `devices.read`, `patches.read` |
+| Update reporting | `patches.read` |
+| Support desk | `devices.read`, `support.read`, `support.write`, `messages.send` |
+| Audit and operations | `audit.read` |
+| Custom | None until selected |
+
+Only an owner or administrator can issue a key. Example request body for `POST /api/v1/keys` using an authenticated session and CSRF header follows.
+
+```json
+{"name":"Update dashboard","days":30,"customers":["CUSTOMER_ID"],"scopes":["patches.read"]}
+```
+
+The 201 response contains `key` once and a `record` with metadata. `created` and `expires` are Unix seconds. To rotate, create a replacement, verify its identity and access from the client, switch over, then delete the previous key by ID. A 401 means authentication failed. A 403 means the grant or role is insufficient. A 404 can indicate an out-of-scope target. On a 409, reload state before deciding whether to retry.
+
+Set `PULSERMM_URL` to your HTTPS origin without a trailing slash. Supply the key through your secret manager. For an update reporting key use a device ID already known to the integration.
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer $PULSERMM_API_KEY" \
+  "$PULSERMM_URL/api/v1/patches?device_id=$DEVICE_ID"
+```
+
+The response contains `device_id`, `source`, `blocked`, `jobs` and, when inventory is present, `available_package_updates`. Each job summary has an ID, status, due time and creation and completion timestamps. Unfinished jobs may have zero timestamps. Job output, approver names and credentials are excluded from this projection. Other grants such as `jobs.read` independently permit broader views.
+
+For a support integration with `support.write`, create a ticket as follows. A customer-bound credential should specify its permitted customer or an assigned device.
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer $PULSERMM_API_KEY" -H 'Content-Type: application/json' \
+  --data '{"customer_id":"CUSTOMER_ID","subject":"Printer offline","body":"The office printer stopped responding.","priority":"normal"}' \
+  "$PULSERMM_URL/api/v1/tickets"
+```
+
+Use the returned ID for `POST /tickets/{id}/messages` with `{"body":"Checked the network connection","internal":false}`. Replies require both `support.write` and `messages.send`. The support popup uses the same ticket, message and assistance endpoints. Saving a ticket and requesting AI advice are separate operations.
+
+## Interactive workflows
+
+Paths below are relative to `/api/v1`. Service keys cannot perform the interactive actions. Use a signed-in session and send `X-Pulse-CSRF: 1` on cookie-authenticated mutations.
+
+| Endpoint | Access and behavior |
+| --- | --- |
+| GET /setup, POST /setup | Check setup state. Only the owner can initialize company, timezone and sites. |
+| GET, POST, DELETE /assistant | Users with device read access can read session turns, ask with `{"page":"inventory","device":"DEVICE_ID","question":"What needs attention?"}` or clear the chat. The assistant can recommend review links. It cannot dispatch changes. |
+| GET /patches?device_id=ID | Operators see job records. Service keys with `patches.read` receive the restricted summary above. |
+| POST /patches?device_id=ID | Operator only. Use `{"confirm":"HOSTNAME"}` for immediate dispatch. Add an RFC 3339 `at` time up to 90 days ahead or use `{"cancel":"JOB_ID"}` for a pending schedule. No automatic reboot. |
+| GET, PUT /device-policy?device_id=ID | Owner or administrator. Fetch the revision before saving. Example body `{"revision":0,"disk":"write","optical":"block","kids":false,"consent":false}`. Empty media values leave the device unmanaged. Windows enforcement requires a separate manual step. |
+| GET /family-notice | Signed-in user. Lists visible devices with reporting enabled. |
+| GET /family-reports?days=7&device_id=ID | Owner or administrator. Choose 1, 7 or 30 UTC days. Device ID is optional. Counts show process observations including background apps. Obtain permission and give notice before enabling with kids and consent set to true. Disabling deletes summaries. |
+| POST /screen | Attended view-only screen sharing. An operator creates a short-lived pairing code. The participant previews and approves sharing. Use offer, poll, answer and stop for signaling. |
+| POST /desktop | Operators can prepare an RDP profile or VNC link with device, address and protocol. The address must belong to the device. The endpoint does not supply credentials. |
+
+Access to Ask Pulse history ends with the session. Operational change indexing and inventory retrieval are internal. The API does not expose a training or vector database administration endpoint. Theme selection is a browser preference.
 
 ## Resource routes
 
@@ -64,7 +123,7 @@ Tickets: `subject`, `body`, `device_id`, `customer_id`, `priority` (`low|normal|
 
 Files: multipart fields `file` and `consent=true`; max 2 MiB, five files per request. Accepted types: PNG, JPEG, WebP, PDF, plain UTF-8 text. Downloads use attachment disposition and are not executed/previewed. There is no antivirus scanning service; never open untrusted attachments casually. Attachments are never automatically sent to AI.
 
-AI assistance: `{ "consent": true }`. Sends only the last bounded visible conversation text to the configured OpenAI provider. Without a configured provider it returns 503 and leaves the human ticket intact. No diagnostic logs, attachments or secret values are attached automatically.
+AI assistance accepts `{"consent":true}` and sends up to eight recent visible messages to the configured AI provider. A signed-in requester may add `share_health:true` for an accessible device. To include a reviewed image, set `share_image:true` and pass `screenshot` as a JPEG data URL with at most 900,000 base64 characters and 1920 pixels per side. The image is separate from ticket attachments. The response becomes a public ticket reply. Three requests per minute per caller. A 502 or 503 leaves the existing ticket available for human follow-up.
 
 Diagnostic request: `device_id`, `kind` (`system-info|storage-check|network-check`), `consent=true`. A different authorized operator needs `jobs.approve`, `jobs.execute` and `diagnostics.run` to dispatch. Requests expire after 24 hours; a processed request cannot be replayed. Commands are fixed server-side and never accept arbitrary shell input. New agents impose a 60-second timeout and bounded output. A delivery-uncertain request is not automatically retried: reconcile the associated job first.
 

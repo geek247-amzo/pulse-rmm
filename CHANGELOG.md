@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### API and integrations
+
+- Add a searchable management reference, expand both OpenAPI contracts and link Settings to the scoped key creator.
+- Provide permission presets, customer selection, explicit global access confirmation and one-time secret display.
+- Add the patches.read grant for customer-scoped update reporting. Scheduling and cancelling remain interactive operator actions.
+
 ### Support and device management
 
 - Open a dedicated support popup from the Windows tray or the web portal. The tray uses Edge or Chrome app mode when available and falls back to the default browser. The first message creates a ticket. Follow-up notes and AI replies stay in the same thread, even when a technician takes over.

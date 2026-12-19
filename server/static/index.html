@@ -108,18 +108,11 @@
   <div class="panel glass"><h2>Server configuration</h2><p class="hint" id="settingsServerStatus"></p><p class="hint">Administrator credentials, Hermes token, enrollment secret, and session signing key are managed on the host.</p><p class="hint"><a href="/openapi.yaml" target="_blank" rel="noopener">API reference (OpenAPI)</a></p></div>
   <section class="panel glass" aria-labelledby="apiKeysHeading">
     <div class="eyebrow">Service access</div>
-    <h2 id="apiKeysHeading" style="margin:8px 0">Legacy API keys</h2><p class="hint">Create independently scoped agent keys in <a href="/manage.html">Workspace → Agent API keys</a>. Existing legacy keys can be reviewed and revoked below.</p>
-    <p class="hint">Create keys for API clients. These keys can access the operational API, including remote commands. Choose an expiry, store the key securely, and revoke it when no longer needed.</p>
-    <form class="field-row hidden" onsubmit="createAPIKey(event)">
-      <div class="field"><label for="apiKeyName">Key name</label><input id="apiKeyName" maxlength="80" placeholder="e.g. Hermes production" required></div>
-      <div class="field"><label for="apiKeyExpiry">Expires after</label><select id="apiKeyExpiry"><option value="90d" selected>90 days · recommended</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="180d">180 days</option><option value="365d">1 year</option></select></div>
-      <div class="field" style="align-self:end"><button class="btn primary" type="submit">Create API key</button></div>
-    </form>
+    <h2 id="apiKeysHeading">API access</h2>
+    <p class="hint">Create scoped integration keys, limit customer access and review permissions.</p>
+    <a class="btn primary" href="/manage.html#keys">Manage API keys</a> <a class="btn" href="/api-reference.html">API reference</a>
+    <h3>Legacy keys</h3><p class="hint">Existing broad credentials can be reviewed and revoked here. New keys use the management API.</p>
     <p id="apiKeysMessage" class="hint" role="status"></p>
-    <div id="newAPIKeyPanel" class="panel glass hidden" style="margin:12px 0;padding:14px">
-      <strong>Copy this key now</strong><p class="hint">The full key is shown only once. It cannot be recovered later.</p>
-      <div style="display:flex;gap:8px"><input id="newAPIKeyValue" class="control" type="text" readonly autocomplete="off" style="flex:1"><button type="button" class="btn" onclick="copyNewAPIKey()">Copy</button></div>
-    </div>
     <div id="apiKeysList" aria-live="polite"></div>
   </section>
 </section>
@@ -288,8 +281,6 @@ function showSettings(values) {
 
 async function loadSettings() {
   modelListRequest?.abort();
-  byId('newAPIKeyPanel').classList.add('hidden');
-  byId('newAPIKeyValue').value = '';
   byId('settingsFields').disabled = true;
   byId('settingsMessage').textContent = 'Loading settings…';
   try {
@@ -365,34 +356,10 @@ async function loadAPIKeys() {
       const created = new Date(key.created_at).toLocaleString();
       const revoke = key.status === 'active' ? `<button class="btn small danger" onclick="revokeAPIKey('${esc(key.id)}','${esc(key.name)}')">Revoke</button>` : '';
       return `<div class="list-row"><span><strong>${esc(key.name)}</strong><small class="muted" style="display:block">${esc(key.prefix)}… · created ${esc(created)} · expires ${esc(expiry)}</small></span><span class="pill">${esc(key.status)}</span>${revoke}</div>`;
-    }).join('') : '<p class="hint">No API keys have been created.</p>';
+    }).join('') : '<p class="hint">No legacy keys.</p>';
   } catch (error) {
     byId('apiKeysMessage').textContent = error.message;
     list.innerHTML = '';
-  }
-}
-
-async function createAPIKey(event) {
-  event.preventDefault();
-  const message = byId('apiKeysMessage');
-  message.textContent = 'Creating key…';
-  byId('newAPIKeyPanel').classList.add('hidden');
-  byId('newAPIKeyValue').value = '';
-  try {
-    const response = await fetch('/api/admin/api-keys', {
-      method:'POST',
-      headers:{...auth(),'Content-Type':'application/json'},
-      body:JSON.stringify({name:byId('apiKeyName').value.trim(), expiry:byId('apiKeyExpiry').value})
-    });
-    if (!response.ok) throw Error((await response.text()).trim());
-    const result = await response.json();
-    byId('newAPIKeyValue').value = result.key;
-    byId('newAPIKeyPanel').classList.remove('hidden');
-    byId('apiKeyName').value = '';
-    message.textContent = `Created “${result.api_key.name}”; expires ${new Date(result.api_key.expires_at).toLocaleString()}. Copy the key now.`;
-    await loadAPIKeys();
-  } catch (error) {
-    message.textContent = error.message;
   }
 }
 
@@ -407,16 +374,6 @@ async function revokeAPIKey(id, name) {
   } catch (error) {
     message.textContent = error.message;
   }
-}
-
-async function copyNewAPIKey() {
-  try {
-    await navigator.clipboard.writeText(byId('newAPIKeyValue').value);
-  } catch (error) {
-    byId('newAPIKeyValue').select();
-    document.execCommand('copy');
-  }
-  byId('apiKeysMessage').textContent = 'API key copied to clipboard. Store it in a secret manager.';
 }
 
 async function saveSettings(event) {

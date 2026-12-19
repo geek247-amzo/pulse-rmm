@@ -196,7 +196,7 @@ type Principal struct {
 }
 type principalKey struct{}
 
-var scopeNames = []string{"customers.read", "customers.write", "locations.read", "locations.write", "contacts.read", "contacts.write", "devices.read", "devices.assign", "support.read", "support.write", "messages.send", "diagnostics.read", "diagnostics.run", "repairs.request", "jobs.read", "jobs.approve", "jobs.execute", "audit.read"}
+var scopeNames = []string{"patches.read", "customers.read", "customers.write", "locations.read", "locations.write", "contacts.read", "contacts.write", "devices.read", "devices.assign", "support.read", "support.write", "messages.send", "diagnostics.read", "diagnostics.run", "repairs.request", "jobs.read", "jobs.approve", "jobs.execute", "audit.read"}
 
 func randomToken(n int) string {
 	b := make([]byte, n)
@@ -856,7 +856,7 @@ func (p *Platform) handle(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if kind == "status" && r.Method == "GET" {
-		jsonResponse(w, 200, map[string]any{"api_version": "1", "version": "0.2.0", "identity": a.Name, "role": a.Role, "customer_id": a.CustomerID, "scopes": a.Scopes, "legacy": a.Legacy, "known_scopes": scopeNames})
+		jsonResponse(w, 200, map[string]any{"api_version": "1", "version": "0.2.0", "identity": a.Name, "role": a.Role, "customer_id": a.CustomerID, "scopes": a.Scopes, "legacy": a.Legacy, "known_scopes": scopeNames, "customers": a.Customers, "openapi": "/openapi-v1.json"})
 		return
 	}
 	if a.Legacy {
@@ -1183,7 +1183,7 @@ func (p *Platform) keys(w http.ResponseWriter, r *http.Request, a Principal, id 
 		return
 	}
 	view := func(k *ScopedKey) map[string]any {
-		return map[string]any{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "scopes": k.Scopes, "customers": k.Customers, "expires": k.Expires, "revoked": k.Revoked}
+		return map[string]any{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "scopes": k.Scopes, "customers": k.Customers, "created": k.Created, "expires": k.Expires, "revoked": k.Revoked}
 	}
 	if r.Method == "GET" {
 		v := []map[string]any{}

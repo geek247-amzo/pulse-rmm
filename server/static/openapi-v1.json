@@ -6,7 +6,8 @@
     "license": {
       "name": "MIT",
       "url": "https://opensource.org/license/mit"
-    }
+    },
+    "description": "Use scoped bearer keys or signed-in sessions. Cookie mutations require X-Pulse-CSRF: 1. Session-only routes enforce role and device access. Scope names describe service key grants."
   },
   "servers": [
     {
@@ -16,8 +17,9 @@
   "paths": {
     "/asset-report.csv": {
       "get": {
-        "summary": "Download inventory for devices visible to this identity",
-        "description": "Requires devices.read. Devices with older agents appear as not_reported.",
+        "summary": "Export visible asset inventory as CSV",
+        "description": "Export visible asset inventory as CSV",
+        "x-access": "devices.read",
         "security": [
           {
             "bearerAuth": []
@@ -26,9 +28,10 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Asset inventory CSV",
+            "description": "Export visible asset inventory as CSV",
             "content": {
               "text/csv": {
                 "schema": {
@@ -37,16 +40,29 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
           "403": {
-            "description": "Insufficient scope"
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/fleet-health": {
       "get": {
-        "summary": "List visible devices needing attention",
-        "description": "Requires devices.read. Returns total_devices and devices_needing_attention with device_id, hostname, last_seen and reasons. Flags offline devices or current disk or memory usage of at least 90 percent.",
+        "summary": "Read fleet health",
+        "description": "Read fleet health",
+        "x-access": "devices.read",
         "security": [
           {
             "bearerAuth": []
@@ -55,23 +71,34 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Fleet health summary"
+            "description": "Read fleet health"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Insufficient scope"
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/ops-health": {
       "get": {
-        "summary": "Read server, backup and device check-in health",
-        "description": "Requires audit.read. A missing or older-than-36-hour verified backup reports degraded.",
+        "summary": "Read ops health",
+        "description": "Read ops health",
+        "x-access": "audit.read",
         "security": [
           {
             "bearerAuth": []
@@ -80,23 +107,34 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Operational health snapshot"
+            "description": "Read ops health"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Insufficient scope"
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/status": {
       "get": {
-        "summary": "GET /status",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Verify the authenticated identity",
+        "description": "Inspect effective service scopes and customer IDs. Empty customer restrictions apply globally. known_scopes lists supported grants, not the caller’s permissions.",
+        "x-access": "Authenticated",
         "security": [
           {
             "bearerAuth": []
@@ -105,93 +143,153 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "identity": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "api_version": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "type": "string"
+                    },
+                    "openapi": {
+                      "type": "string"
+                    },
+                    "legacy": {
+                      "type": "boolean"
+                    },
+                    "scopes": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "customers": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "known_scopes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/users": {
       "get": {
-        "summary": "GET /users",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read users",
+        "description": "Read users",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read users"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /users",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Create users",
+        "description": "Create users",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Create users"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -199,7 +297,32 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "username",
+                  "role"
+                ]
               }
             }
           }
@@ -208,52 +331,84 @@
     },
     "/users/{id}": {
       "put": {
-        "summary": "PUT /users/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update users by ID",
+        "description": "Update users by ID",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Update users by ID"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "username",
+                  "role"
+                ]
               }
             }
           }
@@ -262,69 +417,163 @@
     },
     "/keys": {
       "get": {
-        "summary": "GET /keys",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "List key metadata",
+        "description": "Creation and expiry are Unix seconds. Secrets are never returned here.",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "prefix": {
+                        "type": "string"
+                      },
+                      "created": {
+                        "type": "integer"
+                      },
+                      "expires": {
+                        "type": "integer"
+                      },
+                      "revoked": {
+                        "type": "boolean"
+                      },
+                      "scopes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "customers": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /keys",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Issue a scoped integration key",
+        "description": "Store the returned key immediately. Empty customers grants the selected scopes across all customers.",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
-          "200": {
-            "description": "Successful authorized operation"
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "record": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "prefix": {
+                          "type": "string"
+                        },
+                        "created": {
+                          "type": "integer"
+                        },
+                        "expires": {
+                          "type": "integer"
+                        },
+                        "revoked": {
+                          "type": "boolean"
+                        },
+                        "scopes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "customers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -332,7 +581,57 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "devices.read",
+                        "patches.read",
+                        "devices.assign",
+                        "customers.read",
+                        "customers.write",
+                        "locations.read",
+                        "locations.write",
+                        "contacts.read",
+                        "contacts.write",
+                        "support.read",
+                        "support.write",
+                        "messages.send",
+                        "diagnostics.read",
+                        "diagnostics.run",
+                        "repairs.request",
+                        "jobs.read",
+                        "jobs.approve",
+                        "jobs.execute",
+                        "audit.read"
+                      ]
+                    },
+                    "minItems": 1
+                  },
+                  "customers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "days",
+                  "scopes"
+                ]
               }
             }
           }
@@ -341,52 +640,72 @@
     },
     "/keys/{id}": {
       "delete": {
-        "summary": "DELETE /keys/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Revoke an integration key immediately",
+        "description": "Existing clients must switch to a replacement credential.",
+        "x-access": "Session only · owner or administrator",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       }
     },
     "/customers": {
       "get": {
-        "summary": "GET /customers",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read customers",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "customers.read",
         "security": [
           {
             "bearerAuth": []
@@ -395,30 +714,42 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /customers",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Create customers",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "customers.write",
         "security": [
           {
             "bearerAuth": []
@@ -427,27 +758,35 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Create customers"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -455,7 +794,48 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -464,8 +844,9 @@
     },
     "/customers/{id}": {
       "get": {
-        "summary": "GET /customers/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read customers by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "customers.read",
         "security": [
           {
             "bearerAuth": []
@@ -474,40 +855,51 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       },
       "put": {
-        "summary": "PUT /customers/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update customers by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "customers.write",
         "security": [
           {
             "bearerAuth": []
@@ -516,42 +908,92 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Update customers by ID"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -560,8 +1002,9 @@
     },
     "/locations": {
       "get": {
-        "summary": "GET /locations",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read locations",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "locations.read",
         "security": [
           {
             "bearerAuth": []
@@ -570,30 +1013,42 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /locations",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Create locations",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "locations.write",
         "security": [
           {
             "bearerAuth": []
@@ -602,27 +1057,35 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Create locations"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -630,7 +1093,48 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -639,8 +1143,9 @@
     },
     "/locations/{id}": {
       "get": {
-        "summary": "GET /locations/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read locations by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "locations.read",
         "security": [
           {
             "bearerAuth": []
@@ -649,40 +1154,51 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       },
       "put": {
-        "summary": "PUT /locations/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update locations by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "locations.write",
         "security": [
           {
             "bearerAuth": []
@@ -691,42 +1207,92 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Update locations by ID"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -735,8 +1301,9 @@
     },
     "/contacts": {
       "get": {
-        "summary": "GET /contacts",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read contacts",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "contacts.read",
         "security": [
           {
             "bearerAuth": []
@@ -745,30 +1312,42 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /contacts",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Create contacts",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "contacts.write",
         "security": [
           {
             "bearerAuth": []
@@ -777,27 +1356,35 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Create contacts"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -805,7 +1392,48 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -814,8 +1442,9 @@
     },
     "/contacts/{id}": {
       "get": {
-        "summary": "GET /contacts/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read contacts by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "contacts.read",
         "security": [
           {
             "bearerAuth": []
@@ -824,40 +1453,51 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       },
       "put": {
-        "summary": "PUT /contacts/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update contacts by ID",
+        "description": "Use active=false to archive a record. Locations and contacts require a customer.",
+        "x-access": "contacts.write",
         "security": [
           {
             "bearerAuth": []
@@ -866,42 +1506,92 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Update contacts by ID"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "preferred_channel": {
+                    "type": "string"
+                  },
+                  "communication_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "notification_consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -910,8 +1600,9 @@
     },
     "/devices": {
       "get": {
-        "summary": "GET /devices",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read devices",
+        "description": "Returns an array with visible device telemetry, inventory and assignment. Unknown device IDs return 404.",
+        "x-access": "devices.read",
         "security": [
           {
             "bearerAuth": []
@@ -920,32 +1611,55 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "device": {
+                        "type": "object"
+                      },
+                      "assignment": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/devices/{id}": {
       "get": {
-        "summary": "GET /devices/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read devices by ID",
+        "description": "Returns an array with visible device telemetry, inventory and assignment. Unknown device IDs return 404.",
+        "x-access": "devices.read",
         "security": [
           {
             "bearerAuth": []
@@ -954,42 +1668,64 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Read devices by ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "device": {
+                        "type": "object"
+                      },
+                      "assignment": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       }
     },
     "/assignments": {
       "get": {
-        "summary": "GET /assignments",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read assignments",
+        "description": "Read assignments",
+        "x-access": "devices.read",
         "security": [
           {
             "bearerAuth": []
@@ -998,32 +1734,34 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read assignments"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/assignments/{device_id}": {
       "put": {
-        "summary": "PUT /assignments/{device_id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update assignments by ID",
+        "description": "Update assignments by ID",
+        "x-access": "devices.assign",
         "security": [
           {
             "bearerAuth": []
@@ -1032,42 +1770,65 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "device_id",
             "in": "path",
+            "name": "device_id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Update assignments by ID"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  },
+                  "contact_id": {
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
@@ -1076,8 +1837,9 @@
     },
     "/tickets": {
       "get": {
-        "summary": "GET /tickets",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read tickets",
+        "description": "Read tickets",
+        "x-access": "support.read",
         "security": [
           {
             "bearerAuth": []
@@ -1086,30 +1848,100 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "subject": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "priority": {
+                        "type": "string"
+                      },
+                      "customer_id": {
+                        "type": "string"
+                      },
+                      "device_id": {
+                        "type": "string"
+                      },
+                      "requester": {
+                        "type": "string"
+                      },
+                      "assignee": {
+                        "type": "string"
+                      },
+                      "messages": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "author": {
+                              "type": "string"
+                            },
+                            "body": {
+                              "type": "string"
+                            },
+                            "internal": {
+                              "type": "boolean"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /tickets",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Open a support ticket",
+        "description": "Open a support ticket",
+        "x-access": "support.write",
         "security": [
           {
             "bearerAuth": []
@@ -1118,27 +1950,100 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
-          "200": {
-            "description": "Successful authorized operation"
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "requester": {
+                      "type": "string"
+                    },
+                    "assignee": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "internal": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -1146,7 +2051,34 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "device_id": {
+                    "type": "string"
+                  },
+                  "customer_id": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high",
+                      "urgent"
+                    ]
+                  }
+                },
+                "required": [
+                  "subject",
+                  "body"
+                ]
               }
             }
           }
@@ -1155,8 +2087,9 @@
     },
     "/tickets/{id}": {
       "get": {
-        "summary": "GET /tickets/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read tickets by ID",
+        "description": "Read tickets by ID",
+        "x-access": "support.read",
         "security": [
           {
             "bearerAuth": []
@@ -1165,40 +2098,109 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "subject": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "priority": {
+                        "type": "string"
+                      },
+                      "customer_id": {
+                        "type": "string"
+                      },
+                      "device_id": {
+                        "type": "string"
+                      },
+                      "requester": {
+                        "type": "string"
+                      },
+                      "assignee": {
+                        "type": "string"
+                      },
+                      "messages": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "author": {
+                              "type": "string"
+                            },
+                            "body": {
+                              "type": "string"
+                            },
+                            "internal": {
+                              "type": "boolean"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       },
       "put": {
-        "summary": "PUT /tickets/{id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Update ticket status and assignee",
+        "description": "Update ticket status and assignee",
+        "x-access": "support.write",
         "security": [
           {
             "bearerAuth": []
@@ -1207,42 +2209,131 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "requester": {
+                      "type": "string"
+                    },
+                    "assignee": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "internal": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "waiting_on_user",
+                      "resolved",
+                      "closed"
+                    ]
+                  },
+                  "assignee": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
@@ -1251,8 +2342,9 @@
     },
     "/tickets/{id}/messages": {
       "post": {
-        "summary": "POST /tickets/{id}/messages",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Post a reply or internal note",
+        "description": "A public reply requires both grants. Only technicians, administrators and owners can write internal notes.",
+        "x-access": "support.write + messages.send",
         "security": [
           {
             "bearerAuth": []
@@ -1261,45 +2353,127 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "requester": {
+                      "type": "string"
+                    },
+                    "assignee": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "internal": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "internal": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "body"
+                ]
               }
             }
           }
@@ -1308,8 +2482,9 @@
     },
     "/tickets/{id}/files": {
       "get": {
-        "summary": "GET /tickets/{id}/files",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "List attachments",
+        "description": "Private, up to 2 MiB. Upload requires consent=true and a supported image, PDF or text file.",
+        "x-access": "support.read",
         "security": [
           {
             "bearerAuth": []
@@ -1318,40 +2493,41 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "List attachments"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       },
       "post": {
-        "summary": "POST /tickets/{id}/files",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Upload attachment",
+        "description": "Private, up to 2 MiB. Upload requires consent=true and a supported image, PDF or text file.",
+        "x-access": "support.write",
         "security": [
           {
             "bearerAuth": []
@@ -1360,45 +2536,65 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "201": {
+            "description": "Upload attachment"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "consent": {
+                    "type": "string",
+                    "const": "true"
+                  }
+                },
+                "required": [
+                  "file",
+                  "consent"
+                ]
               }
             }
           }
@@ -1407,8 +2603,9 @@
     },
     "/tickets/{id}/files/{file_id}": {
       "get": {
-        "summary": "GET /tickets/{id}/files/{file_id}",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Download attachment",
+        "description": "Private, up to 2 MiB. Upload requires consent=true and a supported image, PDF or text file.",
+        "x-access": "support.read",
         "security": [
           {
             "bearerAuth": []
@@ -1417,50 +2614,59 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "file_id",
             "in": "path",
+            "name": "file_id",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Download attachment",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
       }
     },
     "/tickets/{id}/assist": {
       "post": {
-        "summary": "POST /tickets/{id}/assist",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Request AI troubleshooting advice",
+        "description": "Requires explicit consent. Sends up to eight recent public messages. Optional reviewed JPEG data URL requires share_image=true. Health sharing applies to the signed-in requester only. Advice is saved to the ticket. Up to three requests per minute.",
+        "x-access": "support.write",
         "security": [
           {
             "bearerAuth": []
@@ -1469,45 +2675,143 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string"
+                    },
+                    "customer_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "requester": {
+                      "type": "string"
+                    },
+                    "assignee": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "internal": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "consent": {
+                    "const": true
+                  },
+                  "share_image": {
+                    "type": "boolean"
+                  },
+                  "share_health": {
+                    "type": "boolean"
+                  },
+                  "screenshot": {
+                    "type": "string",
+                    "description": "data:image/jpeg;base64, followed by up to 900000 base64 characters. Maximum 1920 pixels per side."
+                  }
+                },
+                "required": [
+                  "consent"
+                ]
               }
             }
           }
@@ -1516,8 +2820,9 @@
     },
     "/actions": {
       "get": {
-        "summary": "GET /actions",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read actions",
+        "description": "Read actions",
+        "x-access": "jobs.read or diagnostics.read",
         "security": [
           {
             "bearerAuth": []
@@ -1526,30 +2831,32 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read actions"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       },
       "post": {
-        "summary": "POST /actions",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Create actions",
+        "description": "Only named diagnostics. Requesting flush-dns additionally requires repairs.request.",
+        "x-access": "support.write",
         "security": [
           {
             "bearerAuth": []
@@ -1558,27 +2865,35 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
         "responses": {
-          "200": {
-            "description": "Successful authorized operation"
+          "201": {
+            "description": "Create actions"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
+            "$ref": "#/components/responses/Error409"
           }
         },
         "requestBody": {
@@ -1586,7 +2901,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "device_id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "system-info",
+                      "storage-check",
+                      "network-check",
+                      "flush-dns"
+                    ]
+                  },
+                  "consent": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "kind",
+                  "consent"
+                ]
               }
             }
           }
@@ -1595,8 +2932,9 @@
     },
     "/actions/{id}/approve": {
       "post": {
-        "summary": "POST /actions/{id}/approve",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Approve an existing diagnostic",
+        "description": "A different authorized operator must approve. DNS repair requires a human.",
+        "x-access": "jobs.approve + diagnostics.run + jobs.execute",
         "security": [
           {
             "bearerAuth": []
@@ -1605,55 +2943,52 @@
             "cookieAuth": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful authorized operation"
-          },
-          "400": {
-            "description": "Invalid input or missing consent"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Not found or not visible"
-          },
-          "409": {
-            "description": "Conflict or already processed"
-          },
-          "201": {
-            "description": "Resource created; issued key material returned once only where applicable"
-          }
-        },
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
+        "responses": {
+          "200": {
+            "description": "Approve an existing diagnostic"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/jobs": {
       "get": {
-        "summary": "GET /jobs",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read jobs",
+        "description": "Read job results, including output, for authorized devices.",
+        "x-access": "jobs.read",
         "security": [
           {
             "bearerAuth": []
@@ -1662,32 +2997,34 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read jobs"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/notifications": {
       "get": {
-        "summary": "GET /notifications",
-        "description": "See docs/MANAGEMENT-API.md for role/scope requirements and payload fields.",
+        "summary": "Read notifications",
+        "description": "Only notices for the current user are returned.",
+        "x-access": "Authenticated",
         "security": [
           {
             "bearerAuth": []
@@ -1696,31 +3033,34 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful authorized operation"
+            "description": "Read notifications"
           },
           "400": {
-            "description": "Invalid input or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Conflict or already processed"
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/audit": {
       "get": {
-        "summary": "GET /audit",
+        "summary": "Read audit",
+        "description": "Read audit",
+        "x-access": "audit.read",
         "security": [
           {
             "bearerAuth": []
@@ -1729,22 +3069,45 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Authorized scoped result"
+            "description": "Read audit"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/diagnostics": {
       "get": {
-        "summary": "GET /diagnostics",
+        "summary": "Read diagnostics",
+        "description": "Read diagnostics",
+        "x-access": "diagnostics.read",
         "security": [
           {
             "bearerAuth": []
@@ -1753,24 +3116,311 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Authorized scoped result"
+            "description": "Read diagnostics"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Permission denied"
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         }
       }
     },
     "/actions/ai-approve": {
       "post": {
-        "summary": "POST /actions/ai-approve",
-        "description": "Human-approved one-click dispatch of the fixed DNS cache repair. Only Windows/Linux flush-dns is accepted; arbitrary commands are not.",
-        "operationId": "dispatchAiApprovedDnsRepair",
+        "summary": "Approve the fixed DNS repair",
+        "description": "Approve the fixed DNS repair",
+        "x-access": "Session only · owner, administrator or technician",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approve the fixed DNS repair"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device_id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "flush-dns"
+                  },
+                  "consent": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "kind",
+                  "consent"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant": {
+      "get": {
+        "summary": "Read this session’s Ask Pulse history",
+        "description": "Up to 12 turns. Read-only answers and navigation suggestions.",
+        "x-access": "Session only · devices.read",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "string"
+                      },
+                      "device": {
+                        "type": "string"
+                      },
+                      "question": {
+                        "type": "string"
+                      },
+                      "answer": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear this session’s Ask Pulse history",
+        "description": "Does not remove audit history or provider records.",
+        "x-access": "Session only · devices.read",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cleared": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ask about the current page or device",
+        "description": "Sends authorized context to the configured AI provider. No commands or changes are performed.",
+        "x-access": "Session only · devices.read",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "string"
+                    },
+                    "device": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "maxLength": 3000
+                  },
+                  "page": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "device": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches": {
+      "get": {
+        "summary": "Read update readiness and jobs",
+        "description": "Service keys receive job IDs, status and timestamps, package source and optional inventory. Human operators receive job records and the blocking reason.",
+        "x-access": "patches.read",
         "security": [
           {
             "bearerAuth": []
@@ -1779,54 +3429,891 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "blocked": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "available_package_updates": {
+                      "type": "object"
+                    },
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "due": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "finished_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "post": {
+        "summary": "Install, schedule or cancel updates",
+        "description": "Confirm the exact hostname. Omit at for immediate online dispatch or schedule within 90 days. Cancel by pending job ID. No automatic reboot.",
+        "x-access": "Session only · owner, administrator or technician",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Schedule cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "confirm": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "confirm"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "cancel": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cancel"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device-policy": {
+      "get": {
+        "summary": "Read a device policy",
+        "description": "Read the current revision before saving. Kids timestamps use Unix seconds.",
+        "x-access": "Session only · owner or administrator",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "disk": {
+                      "type": "string"
+                    },
+                    "optical": {
+                      "type": "string"
+                    },
+                    "changed_by": {
+                      "type": "string"
+                    },
+                    "changed_at": {
+                      "type": "integer"
+                    },
+                    "kids_since": {
+                      "type": "integer"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "put": {
+        "summary": "Save a device policy",
+        "description": "Use empty strings for unmanaged media, write to block writes or block to deny access. Windows CSV export requires manual enforcement. Enabling Kids reports requires guardian permission and notice. Disabling deletes summaries.",
+        "x-access": "Session only · owner or administrator",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "disk": {
+                      "type": "string"
+                    },
+                    "optical": {
+                      "type": "string"
+                    },
+                    "changed_by": {
+                      "type": "string"
+                    },
+                    "changed_at": {
+                      "type": "integer"
+                    },
+                    "kids_since": {
+                      "type": "integer"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "device_id",
-                  "kind",
-                  "consent"
-                ],
                 "properties": {
-                  "device_id": {
-                    "type": "string"
-                  },
-                  "kind": {
+                  "disk": {
                     "type": "string",
                     "enum": [
-                      "flush-dns"
+                      "",
+                      "write",
+                      "block"
                     ]
                   },
+                  "optical": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "write",
+                      "block"
+                    ]
+                  },
+                  "kids": {
+                    "type": "boolean"
+                  },
                   "consent": {
-                    "type": "boolean",
-                    "const": true
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "disk",
+                  "optical",
+                  "kids"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/family-notice": {
+      "get": {
+        "summary": "List visible devices with Kids reports enabled",
+        "description": "For displaying monitoring notices.",
+        "x-access": "Session only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
                   }
                 }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Repair job dispatched"
           },
           "400": {
-            "description": "Unsupported repair or missing consent"
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "description": "Human operator permission required"
+            "$ref": "#/components/responses/Error403"
           },
           "404": {
-            "description": "Device not found or not visible"
+            "$ref": "#/components/responses/Error404"
           },
           "409": {
-            "description": "Device offline or dispatch failed"
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/family-reports": {
+      "get": {
+        "summary": "Read Kids activity and health summaries",
+        "description": "Daily UTC aggregates. App counts reflect sampled processes, including background apps, and do not measure screen time.",
+        "x-access": "Session only · owner or administrator",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                7,
+                30
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "since": {
+                            "type": "integer"
+                          },
+                          "last": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "selected": {
+                      "type": "object"
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "cpu": {
+                            "type": "number"
+                          },
+                          "ram": {
+                            "type": "number"
+                          },
+                          "disk": {
+                            "type": "number"
+                          },
+                          "received": {
+                            "type": "integer"
+                          },
+                          "sent": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/screen": {
+      "post": {
+        "summary": "Pair or manage an attended screen share",
+        "description": "Operator creates a pairing code for a visible device. Participant previews and approves. Exchange SDP via offer, poll and answer. Either party can stop. View only.",
+        "x-access": "Session only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "preview",
+                      "offer",
+                      "poll",
+                      "answer",
+                      "stop"
+                    ]
+                  },
+                  "device": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "sdp": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop": {
+      "post": {
+        "summary": "Prepare an RDP or VNC client launch",
+        "description": "Address must belong to the selected device. Returns an RDP profile or VNC link without credentials.",
+        "x-access": "Session only · owner, administrator or technician",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "protocol": {
+                    "type": "string",
+                    "enum": [
+                      "rdp",
+                      "vnc"
+                    ]
+                  },
+                  "device": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "device",
+                  "address",
+                  "protocol"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/setup": {
+      "get": {
+        "summary": "Check first-run setup state",
+        "description": "Only a signed-in owner can receive required=true.",
+        "x-access": "Authenticated",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "post": {
+        "summary": "Complete first-run setup",
+        "description": "Create the initial company and sites.",
+        "x-access": "Session only · owner",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Pulse-CSRF",
+            "description": "Required for cookie authentication",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "customer_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "company": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "sites": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "contact": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "company",
+                  "timezone",
+                  "sites"
+                ]
+              }
+            }
           }
         }
       }
@@ -1843,6 +4330,149 @@
         "in": "cookie",
         "name": "rmm_session"
       }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Invalid request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Missing or expired credentials",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Permission denied",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Resource unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "State conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error429": {
+        "description": "Rate limited",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error502": {
+        "description": "Provider unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "AI not configured",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
+  },
+  "x-scopes": {
+    "devices.read": "Read telemetry, inventory, assignments and fleet health.",
+    "patches.read": "Read package availability and update job status without output or approval details.",
+    "devices.assign": "Change customer, location, contact and portal assignments.",
+    "customers.read": "List customers and customer details.",
+    "customers.write": "Create or update customers within permitted boundaries.",
+    "locations.read": "Read sites and addresses.",
+    "locations.write": "Create, update or archive locations.",
+    "contacts.read": "Read people and communication preferences.",
+    "contacts.write": "Manage people and their notification preferences.",
+    "support.read": "Read visible tickets, replies and private attachments.",
+    "support.write": "Open or edit tickets, upload attachments, request AI assistance or request diagnostics.",
+    "messages.send": "Post ticket replies together with support.write.",
+    "diagnostics.read": "List named diagnostics and visible action requests.",
+    "diagnostics.run": "Dispatch an approved diagnostic with both job approval and execution grants.",
+    "repairs.request": "Request an allowlisted repair with support.write. Dispatch requires a human.",
+    "jobs.read": "Read jobs, results and action requests.",
+    "jobs.approve": "Approve another requester’s diagnostic with diagnostics.run and jobs.execute.",
+    "jobs.execute": "Execute approved diagnostics with jobs.approve and diagnostics.run.",
+    "audit.read": "Read audit events and server operations health."
   }
 }

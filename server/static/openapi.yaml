@@ -20,10 +20,114 @@ paths:
       summary: Support capability information
       responses:
         '200': { description: Attended support availability }
+  /api/account/me:
+    get:
+      summary: Read signed-in account
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/sessions:
+    get:
+      summary: List active sessions
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/mfa/setup:
+    post:
+      summary: Start authenticator enrollment
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, writeOnly: true }
+                otp: { type: string, writeOnly: true }
+                new_password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/mfa/confirm:
+    post:
+      summary: Confirm enrollment and receive recovery codes
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, writeOnly: true }
+                otp: { type: string, writeOnly: true }
+                new_password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/mfa/disable:
+    post:
+      summary: Disable MFA
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, writeOnly: true }
+                otp: { type: string, writeOnly: true }
+                new_password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/password:
+    post:
+      summary: Change password
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, writeOnly: true }
+                otp: { type: string, writeOnly: true }
+                new_password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
+  /api/account/logout-all:
+    post:
+      summary: Revoke all account sessions
+      description: Human account only. Cookie mutations require X-Pulse-CSRF set to 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, writeOnly: true }
+                otp: { type: string, writeOnly: true }
+                new_password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Account response }
+        '401': { description: Sign-in or verification required }
   /api/login:
     post:
       security: []
-      summary: Create an administrator session
+      summary: Sign in to a PulseRMM account
       requestBody:
         required: true
         content:
@@ -34,13 +138,14 @@ paths:
               properties:
                 username: { type: string }
                 password: { type: string, format: password }
+                otp: { type: string, description: Authenticator or recovery code when enrolled }
       responses:
         '200': { description: JWT and HttpOnly cookie }
         '401': { description: Invalid credentials }
   /api/logout:
     post:
       security: []
-      summary: Clear the session cookie
+      summary: Revoke the current session and clear its cookie
       responses:
         '204': { description: Session cleared }
   /api/enrollment-token:
@@ -57,6 +162,9 @@ paths:
               properties:
                 os: { type: string, enum: [linux, windows, darwin] }
                 arch: { type: string, enum: [amd64, arm64] }
+                customer_id: { type: string }
+                location_id: { type: string }
+                contact_id: { type: string }
       responses:
         '200': { description: One-time token }
         '400': { description: Unsupported target }
@@ -119,30 +227,10 @@ paths:
         '200': { description: Key names, prefixes, creation, expiration, and status }
         '403': { description: Administrator required }
     post:
-      summary: Create an API key and return its secret once
-      description: Administrator browser session only. Keys have operational API access and are stored as SHA-256 hashes.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, expiry]
-              properties:
-                name: { type: string, minLength: 1, maxLength: 80 }
-                expiry: { type: string, enum: [7d, 30d, 90d, 180d, 365d], default: 90d }
+      deprecated: true
+      summary: Legacy issuance disabled. Use POST /api/v1/keys
       responses:
-        '201':
-          description: New key and metadata; copy the secret immediately
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [key, api_key]
-                properties:
-                  key: { type: string, writeOnly: true }
-                  api_key: { type: object, properties: { id: { type: string }, name: { type: string }, prefix: { type: string }, created_at: { type: string, format: date-time }, expires_at: { type: string, format: date-time }, status: { type: string } } }
-        '403': { description: Administrator required }
+        '410': { description: Legacy issuance removed }
   /api/admin/api-keys/{id}:
     delete:
       summary: Revoke an API key immediately
@@ -175,6 +263,8 @@ paths:
   /api/settings/openai/models:
     get:
       summary: List models available to the selected provider
+      parameters:
+        - { in: query, name: provider, schema: { type: string, enum: [api_key, codex, lmstudio, ollama] } }
       responses:
         '200': { description: Available model identifiers }
         '409': { description: Selected provider is not configured }
@@ -273,6 +363,15 @@ paths:
                 action: { type: string, enum: [open, close] }
       responses:
         '200': { description: Audit handoff record }
+  /downloads/base:
+    get:
+      summary: Download an unconfigured administrator migration binary
+      security: []
+      parameters:
+        - { in: query, name: os, required: true, schema: { type: string, enum: [linux, windows] } }
+        - { in: query, name: arch, required: true, schema: { type: string, enum: [amd64] } }
+      responses:
+        '200': { description: Base executable without enrollment credentials }
   /downloads/get:
     get:
       security: []

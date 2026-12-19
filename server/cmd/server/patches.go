@@ -25,8 +25,9 @@ func operator(a Principal) bool {
 
 func (p *Platform) patches(w http.ResponseWriter, r *http.Request) {
 	a := actorFrom(r)
-	if !operator(a) || a.SessionHash == "" {
-		problem(w, 403, "Human operator required")
+	serviceRead := a.Service && !a.Legacy && r.Method == "GET" && permitted(a, "patches.read")
+	if !serviceRead && (!operator(a) || a.SessionHash == "") {
+		problem(w, 403, "Operator session required for changes. Service reads require patches.read.")
 		return
 	}
 	id := r.URL.Query().Get("device_id")
@@ -42,6 +43,20 @@ func (p *Platform) patches(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method == "GET" {
+		if serviceRead {
+			jobs := []map[string]any{}
+			for _, j := range s.jobs {
+				if j.DeviceID == id && j.Patch != nil {
+					jobs = append(jobs, map[string]any{"id": j.ID, "status": j.Status, "due": j.Patch.Due, "created_at": j.CreatedAt, "finished_at": j.FinishedAt})
+				}
+			}
+			result := map[string]any{"device_id": id, "source": d.PatchSource, "blocked": patchBlock(d), "jobs": jobs}
+			if d.Assets != nil {
+				result["available_package_updates"] = d.Assets.Updates
+			}
+			jsonResponse(w, 200, result)
+			return
+		}
 		jobs := []CommandJob{}
 		for _, j := range s.jobs {
 			if j.DeviceID == id && j.Patch != nil {

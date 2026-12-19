@@ -1,5 +1,7 @@
 # PulseRMM API
 
+Browse the searchable reference at `/api-reference.html` on your server. See the [management guide](MANAGEMENT-API.md) for access rules, payloads and examples.
+
 The management API uses `/api/v1`. Its contract is in [openapi-v1.json](../server/static/openapi-v1.json). The older operational API uses `/api` and is described below.
 
 `GET /api/v1/ops-health` requires `audit.read` and reports database status,
@@ -47,16 +49,16 @@ curl --fail --silent --show-error \
 - `POST /api/v1/desktop` validates an enrolled private address and returns a native RDP profile or VNC URI. This records a launch request only.
 - `POST /api/v1/screen` pairs two authorized browser sessions for attended, view-only WebRTC sharing.
 - `GET|PUT /api/settings`, `GET /api/settings/openai/models` — integration settings and model discovery. OpenAI secrets are write-only and settings are administrator-only; model discovery uses the selected provider.
-- `POST /api/settings/codex/login`, `GET /api/settings/codex/status`, `POST /api/settings/codex/logout` — administrator-only ChatGPT/Codex device sign-in, status and disconnect. Provider selection chooses API-key billing or the signed-in account's plan allowance for endpoint triage.
+- `POST /api/settings/codex/login`, `GET /api/settings/codex/status`, `POST /api/settings/codex/logout` — administrator-only ChatGPT/Codex device sign-in, status and disconnect. Select api_key, codex, lmstudio or ollama. The models endpoint accepts a provider query parameter. Local inference runs against the server’s configured local provider.
 
 Use endpoint status codes and response bodies as described by OpenAPI. IDs in path segments must be URL encoded by clients.
 
 
 ## Administrator-managed API keys
 
-In Settings → API keys, an administrator can create a named key with a 7, 30, 90, 180, or 365 day expiry (90 days is the default). The plaintext secret is returned once and cannot be retrieved later. Only its SHA-256 hash and a short display prefix are persisted. Keys can be revoked immediately from Settings or via `DELETE /api/admin/api-keys/{id}`.
+Use Settings → Manage API keys or open `/manage.html#keys`. An owner or administrator chooses an integration name, 1–365 day lifetime, a customer boundary and explicit scopes. Use a preset or customize individual permissions. Verify the issued key against `GET /api/v1/status`. Revoke it in the same workspace.
 
-These keys authenticate to the operational API with administrator-equivalent device access, including command dispatch. They cannot create or revoke other API keys or change platform settings; those management endpoints require the administrator's browser session. The existing `HERMES_API_TOKEN` remains supported for compatibility and keeps its current broad privileges. Store issued keys in a secret manager and transmit them only over HTTPS.
+Legacy keys and HERMES_API_TOKEN retain broad operational access. Legacy issuance returns 410. Administrators can list or revoke existing credentials in Settings. Scoped keys work only on the management API.
 
 ### Request a DNS cache repair
 

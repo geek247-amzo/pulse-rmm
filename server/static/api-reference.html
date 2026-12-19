@@ -1,0 +1,41 @@
+﻿<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API reference · PulseRMM</title><script src="/theme.js"></script><link rel="stylesheet" href="/api-access.css"></head>
+<body class="apiDocs"><main><nav><strong>PulseRMM / Developers</strong><a href="/manage.html#keys">Manage API keys</a><a href="/openapi-v1.json">Management OpenAPI</a><a href="/openapi.yaml">Operational OpenAPI</a></nav>
+<h1>Management API</h1>
+<p>Use a scoped bearer key over HTTPS. Start with your integration’s identity and verify its customer restrictions. Keep tokens out of URLs, logs and support tickets.</p>
+<pre id="example">curl --fail -H "Authorization: Bearer $PULSERMM_API_KEY" "$PULSERMM_URL/api/v1/status"</pre>
+<p>Session-only actions require a signed-in user. Cookie-based changes require <code>X-Pulse-CSRF: 1</code>. Service keys cannot use legacy operational routes.</p>
+<div class="filters"><input id="search" type="search" aria-label="Search endpoints" placeholder="Search routes, features or permissions"><select id="access" aria-label="Filter by access"><option value="">All endpoints</option><option value="service">Service key compatible</option><option value="session">Session only</option></select></div>
+<p id="count" role="status">Loading API contract…</p><div id="routes"></div></main>
+<script>
+const $=id=>document.getElementById(id);
+function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+fetch('/openapi-v1.json').then(r=>r.json()).then(spec=>{
+ const entries=[];
+ for(const [path,methods] of Object.entries(spec.paths))for(const [method,op] of Object.entries(methods)){
+   const access=op['x-access'],session=access.startsWith('Session');
+   const box=add($('routes'),'details',''),line=add(box,'summary','');
+   add(line,'b',method.toUpperCase());add(line,'code','/api/v1'+path);add(line,'small',op.summary);
+   add(box,'strong',access);add(box,'p',op.description);
+   for(const p of op.parameters||[])if(p.in!=='header')add(box,'p',p.in+' · '+p.name+' · '+(p.required?'required':'optional')+' · '+(p.schema.enum||[p.schema.type]).join(' / '));
+   for(const [format,data] of Object.entries(op.requestBody?.content||{})){
+     add(box,'strong','Request schema · '+format);add(box,'pre',JSON.stringify(data.schema,null,2));
+   }
+   for(const [code,response] of Object.entries(op.responses)){
+     const info=response.$ref?spec.components.responses[response.$ref.split('/').pop()]:response;
+     add(box,'p',code+' · '+info.description);
+     if(code.startsWith('2')&&response.content)add(box,'pre',JSON.stringify(response.content,null,2));
+   }
+   entries.push({box,session,text:[path,method,access,op.description,op.summary].join(' ').toLowerCase()});
+ }
+ function filter(){
+   let n=0;
+   for(const e of entries){
+     e.box.hidden=!e.text.includes($('search').value.trim().toLowerCase())||!!$('access').value&&e.session!==($('access').value==='session');
+     if(!e.box.hidden)n++;
+   }
+   $('count').textContent=n+' of '+entries.length+' operations';
+ }
+ $('search').oninput=$('access').onchange=filter;filter();
+}).catch(()=>{$('count').textContent='Cannot load the API contract. Reload to retry.'});
+</script></body></html>

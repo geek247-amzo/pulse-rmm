@@ -1279,7 +1279,7 @@ func buildServer(background bool) (*http.Server, *sql.DB) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"authentication": "Authorization: Bearer <HERMES_API_TOKEN or administrator-created API key>",
-			"release":        "0.2.0", "management_api": "/api/v1", "management_openapi": "/openapi-v1.json", "support_portal": "/support.html",
+			"release":        "0.2.0", "management_api": "/api/v1", "management_openapi": "/openapi-v1.json", "reference": "/api-reference.html", "key_management": "/manage.html#keys", "support_portal": "/support.html",
 			"token_configured": cfg.HermesAPIToken != "",
 			"openapi":          "/openapi.yaml",
 			"endpoints": map[string][]string{

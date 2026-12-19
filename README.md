@@ -14,7 +14,7 @@ See [Native server and agent installation](docs/NATIVE_INSTALL.md) for Windows, 
 - Customers, locations, people/contact preferences and audited device/end-user assignments.
 - Support tickets, replies, internal notes, private bounded attachments and in-app notifications.
 - Browser-installable Pulse Support portal with device visibility based on account assignment. Updated GUI-device agents add a support shortcut; no fleet credential is embedded in the portal.
-- Explicit AI support requests using a configured OpenAI API key. Only visible support conversation text is sent after consent. AI never dispatches commands. Human support works without an AI key.
+- AI support tickets preserve replies and troubleshooting notes. Users can approve a reviewed screenshot and a device health summary for AI diagnosis. Human support remains available without AI.
 - Administrator endpoint triage can use either OpenAI API billing or device-code sign-in to a ChatGPT Codex account. Human-approved AI remediation is restricted to a fixed DNS cache repair; the model cannot submit commands.
 - Allowlisted basic diagnostic requests with separate operator approval, bounded task definitions and job tracking.
 - Individually named, scoped, customer-restricted, expiring/revocable service API keys; API specification and examples included.
@@ -49,6 +49,7 @@ The default Compose file only publishes loopback HTTP. A proxy on another machin
 - Accounts, customers, locations, people and scoped keys: `/manage.html`
 - End-user support application: `/support.html`
 - Expanded management API: `/api/v1/`; discovery/identity: `/api/v1/status`
+- Searchable API reference at `/api-reference.html` and scoped key creation at `/manage.html#keys`
 - OpenAPI: `/openapi-v1.json` (expanded API), `/openapi.yaml` (legacy compatibility API)
 
 Create customers and locations, create each end user's own account and assign devices to the correct customer/location/person/account. Contacts do not automatically receive portal login access. In-app notifications are implemented; email/SMS/WhatsApp delivery adapters are not configured by this project. Recording a preferred channel or phone number does not send messages or establish consent.
@@ -95,6 +96,10 @@ These examples use synthetic accounts and devices. The enrollment command is hid
 Open the support portal on your running server at `/support.html#chat` or left-click the Windows tray icon. Choose **Log ticket only** to reach a technician without sending anything to AI. **Ask AI & log ticket** saves the issue and requests permission before sharing diagnostic context.
 
 ![Support conversation with a follow-up note and optional screenshot](docs/screenshots/support-chat.png)
+
+### Scoped integration keys
+
+![Customer restrictions, expiry and permissions for a demo integration](docs/screenshots/api-keys.png)
 
 ### Support and customer workspaces
 

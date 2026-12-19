@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^https://')][string]$ServerOrigin
 )
 $ErrorActionPreference = 'Stop'
-$expectedHash = 'a0853bc2a9142e3e68d04335ba79ea2f9238b73625e088254fce3ca3f2ac42a5'
+$expectedHash = 'a7f9fb8ae7c40d4706500ebe7ea2c09cc1865bba85cb4997cbba02f615b9dd06'
 $origin = [uri]$ServerOrigin
 if (-not $origin.IsAbsoluteUri -or $origin.Scheme -ne 'https' -or $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -notin @('', '/')) {
     throw 'ServerOrigin must be a trusted HTTPS origin, such as https://rmm.example.com.'
