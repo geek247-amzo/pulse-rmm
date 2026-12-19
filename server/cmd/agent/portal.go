@@ -16,7 +16,7 @@ func chatURL(server string) string {
 	if u.Scheme == "ws" {
 		scheme = "http"
 	}
-	return (&url.URL{Scheme: scheme, Host: u.Host, Path: "/support.html", Fragment: "chat"}).String()
+	return (&url.URL{Scheme: scheme, Host: u.Host, Path: "/support.html", RawQuery: "popup=1", Fragment: "chat"}).String()
 }
 
 // This is a desktop link to a human-authenticated portal, not a privileged local

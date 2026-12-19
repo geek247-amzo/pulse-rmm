@@ -2,6 +2,9 @@ package main
 
 import (
 	"golang.org/x/sys/windows"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -20,6 +23,29 @@ type notifyIcon struct {
 	id, flags, msg uint32
 	icon           uintptr
 	tip            [128]uint16
+}
+
+// Launch an app window in the signed-in user's browser profile. Never pass agent credentials.
+func launchSupportWindow(chat string) {
+	for _, folder := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
+		root := os.Getenv(folder)
+		if !filepath.IsAbs(root) {
+			continue
+		}
+		for _, browser := range []string{"Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"} {
+			path := filepath.Join(root, browser)
+			if _, err := os.Stat(path); err != nil {
+				continue
+			}
+			cmd := exec.Command(path, "--app="+chat, "--window-size=480,780")
+			if cmd.Start() == nil {
+				_ = cmd.Wait()
+				return
+			}
+		}
+	}
+	target, _ := windows.UTF16PtrFromString(chat)
+	windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW").Call(0, 0, uintptr(unsafe.Pointer(target)), 0, 0, 1)
 }
 
 func runTray(chat string) {
@@ -41,9 +67,9 @@ func runTray(chat string) {
 	wc.instance, _, _ = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	wc.proc = syscall.NewCallback(func(h uintptr, msg uint32, w, l uintptr) uintptr {
 		if msg == data.msg && (l == 0x202 || l == 0x205) {
-			url := url
 			if l == 0x202 {
-				url, _ = windows.UTF16PtrFromString(chat)
+				go launchSupportWindow(chat)
+				return 0
 			}
 			shell.NewProc("ShellExecuteW").Call(h, 0, uintptr(unsafe.Pointer(url)), 0, 0, 1)
 			return 0

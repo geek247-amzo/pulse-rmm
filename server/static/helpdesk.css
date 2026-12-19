@@ -1,0 +1,60 @@
+﻿body.supportWindow>header a,body.supportWindow>header #identity{display:none}
+body.supportWindow>header{justify-content:space-between}
+body.supportWindow #login{margin:5vh auto;max-width:410px}
+#modal.chatPopup {
+  --bubble:#202d41;--mine:#19396b;--accent:#a9cbff;
+  width:min(448px,calc(100vw - 28px));height:min(710px,calc(100dvh - 40px));
+  max-height:none;max-width:none;margin:auto;padding:0;overflow:hidden;
+  border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 80px #020b2440;
+  font-size:14px;line-height:1.45;background:var(--panel)
+}
+[data-theme=light] #modal.chatPopup{--bubble:#fff;--mine:#e1edff;--accent:#2354a5}
+#modal.chatPopup::backdrop{background:#06132769;backdrop-filter:blur(4px)}
+#modal.chatPopup>p{display:none}
+#modal.chatPopup #modalBody,#modal.chatPopup section{height:100%;padding:0;margin:0;min-height:0}
+.chatPopup section,#chatForm{display:flex;flex-direction:column;min-height:0}
+#chatForm{flex:1;margin:0;overflow:auto}
+.chatTop,.chatActions,.chatDevice label{display:flex;align-items:center;gap:10px}
+.chatTop{padding:16px 18px 12px;flex:none}
+.chatTop h2{font-size:17px;line-height:1.25;margin:0;flex:1;letter-spacing:-.4px}
+.chatTop small{display:block;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0;margin-top:2px}
+.chatMark{background:linear-gradient(145deg,#4088fa,#2247bf);border-radius:13px;color:white;width:40px;height:40px;padding:7px;display:grid}
+#modal.chatPopup button{margin:0;padding:9px 12px;font-size:13px;font-weight:600;border-radius:11px;line-height:1.35}
+#modal.chatPopup #chatClose{background:transparent;border:0;color:var(--muted);font-size:24px;padding:0 4px}
+.chatDevice{padding:0 18px 12px;border-bottom:1px solid var(--line)}
+.chatDevice label{margin:0;color:var(--muted);font-size:12px;font-weight:600}
+#chatForm select{margin:0;flex:1;min-width:0;padding:7px 10px;border-radius:9px;font-size:13px}
+.chatScroll{background:var(--bg);min-height:96px;flex:1;overflow:auto;overscroll-behavior:contain;padding:18px}
+#thread .message{background:var(--bubble);border:1px solid var(--line);padding:12px 14px;border-radius:4px 16px 16px;margin:0 auto 12px 0;width:fit-content;max-width:90%;overflow-wrap:anywhere}
+#thread .fromUser{margin-left:auto;margin-right:0;background:var(--mine);border-radius:16px 4px 16px 16px}
+#thread strong{font-size:12px;color:var(--accent)}
+#thread small{font-size:11px;color:var(--muted)}
+#thread p{margin:4px 0 0}
+.chatPrivacy,#chatForm output,.shotTools p{font-size:12px;color:var(--muted);margin:8px 0}
+#chatForm fieldset{min-width:0;margin:0;padding:12px 16px 16px;border:0;border-top:1px solid var(--line)}
+#chatForm summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+.shotTools{max-height:min(26dvh,190px);overflow:auto;padding:0 3px 4px}
+#reviewShot img{display:block;width:100%;object-fit:contain;margin-bottom:8px}
+#chatForm textarea{display:block;resize:none;margin:10px 0;padding:12px;min-height:0;height:76px;font:inherit;border-radius:12px}
+#chatForm textarea:focus{outline:2px solid #528ef9;outline-offset:1px}
+.chatActions button{flex:1;min-height:40px}
+#chatForm output:not(:empty){padding:0 16px 10px;margin:0;overflow-wrap:anywhere}
+#chatForm [hidden]{display:none!important}
+#chatForm #chooseFile{margin-left:5px}
+.supportWindow #modal.chatPopup::backdrop{background:var(--bg)}
+@media(max-width:560px){.supportWindow #modal.chatPopup{width:100vw;height:100dvh;border:0;border-radius:0}}
+@media(max-width:800px){
+  .workspace #pulseHelp{bottom:calc(18px + env(safe-area-inset-bottom))}
+  .workspace #helpLauncher{bottom:calc(18px + env(safe-area-inset-bottom))!important;right:130px!important;padding:10px 14px!important}
+}
+@media(max-width:500px){
+  #modal.chatPopup{width:100vw;height:100dvh;border:0;border-radius:0}
+  .chatTop{padding:12px;gap:7px}
+  #chatForm textarea{font-size:16px}
+  #chatForm{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-height:570px){
+  .chatTop{padding:8px 12px}
+  #chatForm textarea{height:52px}
+  #chatForm fieldset{padding:8px 12px}
+}

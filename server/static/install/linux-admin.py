@@ -26,7 +26,7 @@ import urllib.request
 from urllib.parse import urlparse, urlunparse
 
 MAGIC = b"__PULSE_RMM_FOOTER__"
-BASE_SHA256 = "786f494d4836fd530d5538ced6ec9ae8fa3f802039ab814da4de674b287bbc58"
+BASE_SHA256 = "5ea8698b1a0624443a48bbfb07b635aa5ee70b96dcfc46c5015b224252db00db"
 UNIT = "pulsermm-management.service"
 TARGET = Path("/usr/local/libexec/pulsermm/rmm-agent")
 STATE = Path("/var/lib/pulsermm-management")

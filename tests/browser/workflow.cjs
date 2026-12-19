@@ -27,7 +27,12 @@ const fs=require('fs');const base=process.env.PULSE_TEST_URL||'http://127.0.0.1:
  await user.locator('[data-ticket]').first().click();await user.locator('#fileForm [name=file]').setInputFiles({name:'example-diagnostics.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic support attachment. No customer records.')});await user.locator('#fileForm [name=consent]').check();await user.locator('#fileForm button').click();await user.getByRole('link',{name:'example-diagnostics.txt'}).waitFor();await user.locator('#modal button').filter({hasText:'Close'}).last().click();console.log('Private attachment upload flow passed');
  await user.getByRole('button',{name:'Basic tasks',exact:true}).click();await user.locator('#actionForm [name=consent]').check();await user.locator('#actionForm button').click();await user.getByRole('cell',{name:'pending',exact:true}).waitFor();await page.getByRole('button',{name:'Basic tasks',exact:true}).click();page.once('dialog',d=>d.accept());await page.locator('[data-approve]').click();await page.getByRole('cell',{name:/dispatched|completed/}).waitFor();console.log('Separate operator approval and synthetic device job flow passed');
  const shots=process.env.PULSE_SCREENSHOT_DIR||'docs/screenshots';fs.mkdirSync(shots,{recursive:true});await user.getByRole('button',{name:'Overview',exact:true}).click();await user.locator('#content .card').first().waitFor();await user.screenshot({path:require('path').join(shots,'support-portal.png'),fullPage:true});await page.getByRole('button',{name:'Customers',exact:true}).click();await page.locator('#content table tbody tr').first().waitFor();await page.screenshot({path:require('path').join(shots,'customer-management.png'),fullPage:true});
- await user.goto(base+'/support.html#chat');
+ await user.locator('#helpLauncher').click();
+ await user.locator('#chatForm textarea').waitFor();
+ if(!await user.locator('#modal').evaluate(el=>el.offsetWidth<=460 && el.offsetHeight<=720))throw Error('Website popup is oversized');
+ await user.locator('#chatClose').click();
+ await user.goto(base+'/support.html?popup=1#chat');
+ await user.setViewportSize({width:440,height:710});
  await user.locator('#chatForm textarea').fill('Demo display error');
  await user.locator('#chatForm [value=save]').click();
  await user.locator('#thread').getByText('Demo display error').waitFor();
@@ -35,6 +40,8 @@ const fs=require('fs');const base=process.env.PULSE_TEST_URL||'http://127.0.0.1:
  await user.locator('#chatForm [value=save]').click();
  await user.locator('#thread').getByText('Tried another display').waitFor();
  if(process.env.PULSE_SCREENSHOT_DIR)await user.locator('#modal').screenshot({path:require('path').join(process.env.PULSE_SCREENSHOT_DIR,'support-chat.png')});
+ await user.setViewportSize({width:360,height:640});
+ if(!await user.locator('#chatForm').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.querySelector('textarea').getBoundingClientRect().bottom<=innerHeight))throw Error('Chat exceeds popup');
  const jpeg=await user.evaluate(()=>document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]);
  await user.locator('#pickShot').setInputFiles({name:'test.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
  await user.locator('#reviewShot img').waitFor();

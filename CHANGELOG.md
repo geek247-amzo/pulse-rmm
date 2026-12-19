@@ -4,7 +4,7 @@
 
 ### Support and device management
 
-- Open support chat from the Windows tray or the web portal. The first message creates a ticket. Follow-up notes and AI replies stay in the same thread, even when a technician takes over.
+- Open a dedicated support popup from the Windows tray or the web portal. The tray uses Edge or Chrome app mode when available and falls back to the default browser. The first message creates a ticket. Follow-up notes and AI replies stay in the same thread, even when a technician takes over.
 - Request AI troubleshooting with optional device health and a screenshot reviewed by the user. Screen capture requires HTTPS or localhost. Image analysis requires a compatible model.
 - Review OS and package updates per device, run them immediately or schedule them without requesting an automatic reboot.
 - Save Windows removable-media preferences per device and export a CSV for manual MDM configuration.
