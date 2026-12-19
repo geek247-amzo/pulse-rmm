@@ -65,7 +65,7 @@ Existing devices continue using their enrolled identities. They do not automatic
 
 ## Development and verification
 
-Go 1.23 is the source minimum; CI and release builds use a current stable Go toolchain.
+The source requires Go 1.26.0 or later. CI and Docker builds use Go 1.27.5.
 
 ```sh
 cd server

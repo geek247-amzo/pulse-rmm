@@ -22,4 +22,4 @@ Attachments are private, bounded and served only as authenticated downloads. The
 
 Expose HTTPS via a trusted reverse proxy; keep the HTTP listener on loopback/private networks. Use TLS or a protected tunnel for an upstream hop crossing an untrusted network. Back up the entire private data directory and encryption key under restricted access. Runtime state, generated configuration, customer data and private keys must never enter Git or public releases. Run tests and verify migrations on a copy before upgrading. Cross-compilation is not a real Windows/macOS/Linux end-user test.
 
-Release verification with govulncheck on Go 1.27.4 found no vulnerabilities affecting reachable code or imported packages. It reported 23 advisories in required modules outside the used call paths; this is not a claim that all dependency versions have no advisories. Dependency modernization remains scheduled work.
+The verify workflow runs govulncheck against the Go module. Review the latest successful scan before releasing. Rebuild server and agent binaries after toolchain security updates.

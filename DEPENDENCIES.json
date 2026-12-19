@@ -1,5 +1,5 @@
 {
-  "go_toolchain": "go1.27.4",
+  "go_toolchain": "go1.27.5",
   "modules": [
     {
       "module": "custom-rmm",
@@ -148,7 +148,7 @@
     },
     {
       "module": "golang.org/x/crypto",
-      "version": "v0.28.0",
+      "version": "v0.60.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_crypto-LICENSE"
       ]
@@ -162,28 +162,28 @@
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.26.0",
+      "version": "v0.64.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_net-LICENSE"
       ]
     },
     {
       "module": "golang.org/x/sys",
-      "version": "v0.26.0",
+      "version": "v0.50.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_sys-LICENSE"
       ]
     },
     {
       "module": "golang.org/x/term",
-      "version": "v0.25.0",
+      "version": "v0.48.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_term-LICENSE"
       ]
     },
     {
       "module": "golang.org/x/text",
-      "version": "v0.19.0",
+      "version": "v0.44.0",
       "license_files": [
         "THIRD_PARTY_LICENSES/golang.org_x_text-LICENSE"
       ]

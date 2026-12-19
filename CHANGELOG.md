@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Security
+
+- Update the CI and Docker toolchain to Go 1.27.5 and golang.org/x/net to v0.64.0 to address the HTTP, multipart and JSON advisories reported by govulncheck. The updated modules require Go 1.26.0 or later.
+
 ### API and integrations
 
 - Add a searchable management reference, expand both OpenAPI contracts and link Settings to the scoped key creator.
