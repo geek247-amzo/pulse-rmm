@@ -366,13 +366,69 @@ func TestProtectedSubrouteCannotBeAliased(t *testing.T) {
 
 func TestEnrollmentCannotReplaceOrReplayDeviceIdentity(t *testing.T) {
 	p := testPlatform(t)
-	one := p.store.GenerateOneTimeToken()
-	two := p.store.GenerateOneTimeToken()
-	if !p.store.BindTokenToDevice(one, "fixture") {
-		t.Fatal("first enrollment failed")
+	if _, err := p.db.Exec("CREATE TABLE kv(key TEXT PRIMARY KEY,value BLOB,updated_at TEXT)"); err != nil {
+		t.Fatal(err)
 	}
-	if p.store.BindTokenToDevice(one, "different") || p.store.BindTokenToDevice(two, "fixture") {
-		t.Fatal("enrollment replaced an established identity")
+	p.store.db = p.db
+	p.state.Customers["a"] = &DirectoryRecord{ID: "a", Active: true}
+	p.state.Locations["hq"] = &DirectoryRecord{ID: "hq", CustomerID: "a", Active: true}
+	target := EnrollmentTarget{CustomerID: "a", LocationID: "hq", OS: "linux", Arch: "amd64"}
+	operator := Principal{Role: "owner"}
+	bad := target
+	bad.CustomerID = "other"
+	if _, err := p.issueEnrollment(operator, bad); err == nil {
+		t.Fatal("accepted mismatched customer")
+	}
+	if _, err := p.issueEnrollment(Principal{Role: "viewer"}, target); err == nil {
+		t.Fatal("viewer enrollment")
+	}
+	issue := func() string {
+		token, err := p.issueEnrollment(operator, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	m := &DeviceMetrics{DeviceID: "fixture", OS: "linux", Arch: "amd64"}
+	one, two := issue(), issue()
+	if p.store.downloadAllowed(one, "windows", "amd64") || !p.store.downloadAllowed(one, "linux", "amd64") {
+		t.Fatal("incorrect target filter")
+	}
+	m.Arch = "arm64"
+	if p.claimEnrollment(one, m) {
+		t.Fatal("architecture mismatch")
+	}
+	m.Arch = "amd64"
+	p.state.Locations["hq"].Active = false
+	if p.claimEnrollment(one, m) {
+		t.Fatal("archived site")
+	}
+	p.state.Locations["hq"].Active = true
+	if !p.claimEnrollment(one, m) || p.state.Assignments["fixture"].LocationID != "hq" {
+		t.Fatal("site claim failed")
+	}
+	if p.claimEnrollment(two, m) {
+		t.Fatal("duplicate identity")
+	}
+	m.DeviceID = "fresh"
+	if p.claimEnrollment(one, m) {
+		t.Fatal("replay")
+	}
+	p.store.RevokeEnrollmentToken(two)
+	if p.claimEnrollment(two, m) {
+		t.Fatal("revoked token accepted")
+	}
+	expired := issue()
+	p.store.tokens[expired].CreatedAt = time.Now().Add(-25 * time.Hour)
+	if p.claimEnrollment(expired, m) {
+		t.Fatal("expired token accepted")
+	}
+	token := issue()
+	if _, err := p.db.Exec("DROP TABLE kv"); err != nil {
+		t.Fatal(err)
+	}
+	if p.claimEnrollment(token, m) || p.state.Assignments[m.DeviceID] != nil || p.store.tokens[token].Claimed {
+		t.Fatal("failed transaction leaked state")
 	}
 }
 

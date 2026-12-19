@@ -2,7 +2,7 @@
 
 ## Initial install
 
-Run scripts/configure.py with a public HTTPS origin, then docker compose up -d --build. Proxy HTTPS to the loopback HTTP listener. PUBLIC_URL controls new enrollment WebSocket URLs; it is an administrator setting, not a trusted client header. COOKIE_SECURE=true is required in production. To run the optional bundled RustDesk services, set RUSTDESK_PUBLIC_HOST to an address reachable by clients and start with `docker compose --profile rustdesk up -d`.
+Run scripts/configure.py with a public HTTPS origin, then docker compose up -d --build. Proxy HTTPS to the loopback HTTP listener. PUBLIC_URL controls new enrollment WebSocket URLs; it is an administrator setting, not a trusted client header. COOKIE_SECURE=true is required in production.
 
 ## Accounts
 
@@ -15,10 +15,10 @@ Create customers and locations, then contacts and customer-bound portal accounts
 1. Read release notes and stop operator writes during the cutover.
 2. Take a consistent SQLite backup, plus the complete data directory including account-encryption.key, settings, attachments and any configured persistent secrets. Retain the previous image and environment privately.
 3. Test a restored copy with the candidate image, representative seeded accounts and permission tests. Never test privileged actions against production devices.
-4. Recreate only the RMM app. RustDesk services and agents are separate and must not be recreated as collateral changes.
+4. Recreate only the RMM app. Existing external services and agents are separate and must not be recreated as collateral changes.
 5. Verify HTTPS, administrator sign-in, MFA/recovery on a disposable account, customer isolation, scoped-key reads/revocation and continued device check-ins.
 
-The expansion adds a platform_state table alongside the existing kv/telemetry tables. It preserves enrollment data and RustDesk identity. New MFA/account data is not understood by older releases: simply reverting the image could bypass the new access model. Keep the site in maintenance and restore the matching complete backup for a coordinated rollback; reconcile any new tickets/messages before discarding state.
+The expansion adds a platform_state table alongside the existing kv/telemetry tables. It preserves enrollment data. New MFA/account data is not understood by older releases: simply reverting the image could bypass the new access model. Keep the site in maintenance and restore the matching complete backup for a coordinated rollback; reconcile any new tickets/messages before discarding state.
 
 ## External clients
 

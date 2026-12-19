@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Support and device management
+
+- Open support chat from the Windows tray or the web portal. The first message creates a ticket. Follow-up notes and AI replies stay in the same thread, even when a technician takes over.
+- Request AI troubleshooting with optional device health and a screenshot reviewed by the user. Screen capture requires HTTPS or localhost. Image analysis requires a compatible model.
+- Review OS and package updates per device, run them immediately or schedule them without requesting an automatic reboot.
+- Save Windows removable-media preferences per device and export a CSV for manual MDM configuration.
+- Enable Kids reports per device after guardian permission and user notice. Reports summarize health, network traffic and sampled app observations for up to 30 days. Turning the feature off removes its summaries.
+
+### Console and deployment
+
+- Add guided setup, customer and site selection during enrollment, native builds for Windows, Linux and macOS, and light, dark and system themes.
+- Add read-only Ask Pulse with page context, session history, change retrieval and links to review actions. Discover models from Codex, LM Studio or Ollama.
+- Add browser-based remote assistance and expand device inventory and performance views.
+- Refresh the [screenshot gallery](README.md#screenshots) using synthetic records.
+
+
 - Add QR-scannable authenticator enrollment under the fleet console Settings page. The QR code is generated locally by PulseRMM and is never sent to a third-party service.
 - New agents send a snapshot on connection and report every 60 seconds by default. Add best-effort core frequency, temperature-sensor, boost and thermal-throttle telemetry, and allow a 150-second online grace period.
 

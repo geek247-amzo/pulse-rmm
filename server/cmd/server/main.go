@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -45,14 +46,17 @@ type Config struct {
 }
 
 type TokenRecord struct {
-	Token         string    `json:"token"`
-	CreatedAt     time.Time `json:"created_at"`
-	Claimed       bool      `json:"claimed"`
-	ClaimedDevice string    `json:"claimed_device,omitempty"`
-	ClaimedAt     time.Time `json:"claimed_at,omitempty"`
+	Target        EnrollmentTarget `json:"target"`
+	Token         string           `json:"token"`
+	CreatedAt     time.Time        `json:"created_at"`
+	Claimed       bool             `json:"claimed"`
+	ClaimedDevice string           `json:"claimed_device,omitempty"`
+	ClaimedAt     time.Time        `json:"claimed_at,omitempty"`
 }
 
 type DeviceMetrics struct {
+	PatchCapable      bool                `json:"patch_capable,omitempty"`
+	PatchSource       string              `json:"patch_source,omitempty"`
 	AgentAccess       string              `json:"agent_access,omitempty"`
 	TemperatureStatus string              `json:"temperature_status,omitempty"`
 	AgentMode         string              `json:"agent_mode,omitempty"`
@@ -77,17 +81,17 @@ type DeviceMetrics struct {
 	UsedDisk          uint64              `json:"used_disk"`
 	DiskPercent       float64             `json:"disk_percent"`
 	IPAddresses       []string            `json:"ip_addresses"`
-	RustDeskSetup     string              `json:"rustdesk_setup,omitempty"`
-	SSHReady          *bool               `json:"ssh_ready,omitempty"`
-	RustDeskID        string              `json:"rustdesk_id,omitempty"`
-	LastSeen          time.Time           `json:"last_seen"`
-	Status            string              `json:"status"` // "online", "offline"
-	Network           []NetworkMetric     `json:"network"`
-	Processes         []ProcessMetric     `json:"processes"`
-	Services          []ServiceMetric     `json:"services"`
-	Security          []SecurityCheck     `json:"security_checks,omitempty"`
-	Logs              []DeviceLogEntry    `json:"logs,omitempty"`
-	LogStatus         string              `json:"log_collection_status,omitempty"`
+
+	SSHReady *bool `json:"ssh_ready,omitempty"`
+
+	LastSeen  time.Time        `json:"last_seen"`
+	Status    string           `json:"status"` // "online", "offline"
+	Network   []NetworkMetric  `json:"network"`
+	Processes []ProcessMetric  `json:"processes"`
+	Services  []ServiceMetric  `json:"services"`
+	Security  []SecurityCheck  `json:"security_checks,omitempty"`
+	Logs      []DeviceLogEntry `json:"logs,omitempty"`
+	LogStatus string           `json:"log_collection_status,omitempty"`
 }
 
 type CPUCoreSpeed struct {
@@ -193,6 +197,7 @@ type APIKeyView struct {
 }
 
 type CommandJob struct {
+	Patch      *Patch    `json:"patch,omitempty"`
 	ID         string    `json:"id"`
 	DeviceID   string    `json:"device_id"`
 	Command    string    `json:"command"`
@@ -291,7 +296,7 @@ func (s *DeviceStore) load() {
 	}
 }
 
-func (s *DeviceStore) save() {
+func (s *DeviceStore) snapshotLocked() ([]byte, error) {
 	dump := StoreDump{
 		Devices:      s.devices,
 		History:      s.history,
@@ -303,16 +308,23 @@ func (s *DeviceStore) save() {
 		Tokens:       s.tokens,
 		APIKeys:      s.apiKeys,
 	}
-	data, err := json.MarshalIndent(dump, "", "  ")
-	if err == nil {
-		if s.db != nil {
-			if _, err := s.db.Exec(`INSERT INTO kv(key,value,updated_at) VALUES('store',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP`, data); err != nil {
-				log.Printf("persist SQLite store: %v", err)
-			}
-			return
-		}
-		_ = os.WriteFile(s.dbPath, data, 0600)
+	return json.MarshalIndent(dump, "", "  ")
+}
+func (s *DeviceStore) save() {
+	if err := s.persistLocked(); err != nil {
+		log.Printf("persist device store: %v", err)
 	}
+}
+func (s *DeviceStore) persistLocked() error {
+	data, err := s.snapshotLocked()
+	if err != nil {
+		return err
+	}
+	if s.db == nil {
+		return writeLegacyStore(s.dbPath, data)
+	}
+	_, err = s.db.Exec("INSERT INTO kv(key,value,updated_at) VALUES('store',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP", data)
+	return err
 }
 
 func (s *DeviceStore) CreateAPIKey(name, expiry string) (APIKeyRecord, string, error) {
@@ -393,6 +405,7 @@ func (s *DeviceStore) RevokeAPIKey(id string) bool {
 }
 
 func (s *DeviceStore) addAuditLocked(actor, deviceID, action, details string) {
+	s.indexChange(actor, deviceID, action, details)
 	s.audit = append(s.audit, AuditEvent{At: time.Now(), Actor: actor, DeviceID: deviceID, Action: action, Details: details})
 	if len(s.audit) > 5000 {
 		s.audit = append([]AuditEvent(nil), s.audit[len(s.audit)-5000:]...)
@@ -424,7 +437,7 @@ func (s *DeviceStore) CompleteJob(deviceID string, data map[string]interface{}) 
 	defer s.Unlock()
 	jobID, _ := data["job_id"].(string)
 	job := s.jobs[jobID]
-	if job == nil || job.DeviceID != deviceID {
+	if job == nil || job.DeviceID != deviceID || (job.Patch != nil && job.Status != "queued") {
 		return
 	}
 	job.Output, _ = data["output"].(string)
@@ -443,11 +456,17 @@ func (s *DeviceStore) ExpireJobs(now time.Time) int {
 	defer s.Unlock()
 	expired := 0
 	for _, job := range s.jobs {
+		if job.Patch != nil && now.Sub(job.Patch.Sent) < 130*time.Minute {
+			continue
+		}
 		if job.Status != "queued" || now.Sub(job.CreatedAt) < 2*time.Minute {
 			continue
 		}
 		job.Status = "failed"
 		job.Error = "Agent did not return a result within two minutes"
+		if job.Patch != nil {
+			job.Error = "Update result unknown after 130 minutes. Verify before retrying."
+		}
 		job.FinishedAt = now
 		s.addAuditLocked("system", job.DeviceID, "command.timed_out", "job="+job.ID)
 		expired++
@@ -496,20 +515,25 @@ func (s *DeviceStore) AddAudit(actor, deviceID, action, details string) {
 	s.save()
 }
 
-// GenerateOneTimeToken issues a single-use onboarding token
-func (s *DeviceStore) GenerateOneTimeToken() string {
+func (s *DeviceStore) issueToken(target EnrollmentTarget) (string, error) {
 	s.Lock()
 	defer s.Unlock()
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
 	token := hex.EncodeToString(b)
 	s.tokens[token] = &TokenRecord{
+		Target:    target,
 		Token:     token,
 		CreatedAt: time.Now(),
 		Claimed:   false,
 	}
-	s.save()
-	return token
+	if err := s.persistLocked(); err != nil {
+		delete(s.tokens, token)
+		return "", err
+	}
+	return token, nil
 }
 
 func (s *DeviceStore) IsPendingEnrollmentToken(token string) bool {
@@ -531,7 +555,10 @@ func (s *DeviceStore) RevokeEnrollmentToken(token string) bool {
 		return false
 	}
 	delete(s.tokens, token)
-	s.save()
+	if err := s.persistLocked(); err != nil {
+		s.tokens[token] = rec
+		return false
+	}
 	return true
 }
 
@@ -563,24 +590,6 @@ func (s *DeviceStore) ValidateAndAuthorize(providedToken string, masterSecret st
 	return false, ""
 }
 
-func (s *DeviceStore) BindTokenToDevice(token string, deviceID string) bool {
-	s.Lock()
-	defer s.Unlock()
-	rec, ok := s.tokens[token]
-	if !ok || rec.Claimed || time.Since(rec.CreatedAt) < 0 || time.Since(rec.CreatedAt) > 24*time.Hour || deviceID == "" || len(deviceID) > 128 {
-		return false
-	}
-	if _, exists := s.deviceTokens[deviceID]; exists {
-		return false
-	}
-	rec.Claimed = true
-	rec.ClaimedDevice = deviceID
-	rec.ClaimedAt = time.Now()
-	s.deviceTokens[deviceID] = token
-	s.save()
-	return true
-}
-
 func (s *DeviceStore) Update(m *DeviceMetrics, conn *websocket.Conn) {
 	s.Lock()
 	defer s.Unlock()
@@ -591,6 +600,7 @@ func (s *DeviceStore) Update(m *DeviceMetrics, conn *websocket.Conn) {
 	if prev := s.devices[m.DeviceID]; prev != nil && m.Assets == nil {
 		m.Assets = prev.Assets
 	}
+	s.inventoryChanges(s.devices[m.DeviceID], m)
 	s.devices[m.DeviceID] = m
 	for _, rule := range s.alerts {
 		if !rule.Enabled {
@@ -644,6 +654,7 @@ func (s *DeviceStore) Update(m *DeviceMetrics, conn *websocket.Conn) {
 	}
 	if s.db != nil {
 		s.persistSampleLocked(m.DeviceID, s.history[m.DeviceID][len(s.history[m.DeviceID])-1])
+		s.sampleFamily(m, s.history[m.DeviceID][len(s.history[m.DeviceID])-1])
 		s.persistLogsLocked(m.DeviceID, endpointLogs)
 	}
 	if conn != nil {
@@ -850,7 +861,7 @@ func injectTrailer(baseBytes []byte, payload string) []byte {
 }
 
 func analyzeDevice(w http.ResponseWriter, r *http.Request, store *DeviceStore, settings platformValues, id string) {
-	if settings.Provider == "codex" && settings.Codex == nil || settings.Provider != "codex" && settings.OpenAIKey == "" {
+	if !settings.aiReady() {
 		http.Error(w, `{"error":"AI analysis is not configured. Choose a provider in Settings."}`, http.StatusServiceUnavailable)
 		return
 	}
@@ -935,7 +946,7 @@ func collectOutputText(v interface{}) string {
 	return ""
 }
 
-func main() {
+func buildServer(background bool) (*http.Server, *sql.DB) {
 	dataDir := os.Getenv("DATA_DIR")
 	if dataDir == "" {
 		dataDir = "/app/data"
@@ -1076,6 +1087,9 @@ func main() {
 			store.apiKeys = dump.APIKeys
 		}
 	}
+	if _, err := db.Exec(journalDDL); err != nil {
+		log.Fatal(err)
+	}
 	store.db = db
 	platform, err := newPlatform(db, cfg, store, settings)
 	if err != nil {
@@ -1086,49 +1100,54 @@ func main() {
 	}
 
 	// Keep a rolling 31-day window of metric summaries and endpoint logs.
-	go func() {
-		ticker := time.NewTicker(6 * time.Hour)
-		defer ticker.Stop()
-		for range ticker.C {
-			cutoff := time.Now().Add(-31*24*time.Hour).Unix() / 60
-			if _, err := db.Exec(`DELETE FROM metric_rollups WHERE bucket<?`, cutoff); err != nil {
-				log.Printf("metric retention cleanup: %v", err)
-			}
-			if _, err := db.Exec(`DELETE FROM device_logs WHERE recorded_at<?`, time.Now().Add(-31*24*time.Hour).UTC().Format(time.RFC3339Nano)); err != nil {
-				log.Printf("log retention cleanup: %v", err)
-			}
-		}
-	}()
-
-	// Periodic cleanup for offline status
-	go func() {
-		for {
-			time.Sleep(30 * time.Second)
-			store.Lock()
-			cutoff := time.Now().Add(-150 * time.Second)
-			for _, d := range store.devices {
-				if d.LastSeen.Before(cutoff) {
-					d.Status = "offline"
+	if background {
+		go func() {
+			ticker := time.NewTicker(6 * time.Hour)
+			defer ticker.Stop()
+			for range ticker.C {
+				cutoff := time.Now().Add(-31*24*time.Hour).Unix() / 60
+				if _, err := db.Exec("DELETE FROM family_daily WHERE day<date('now','-29 days'); DELETE FROM family_apps WHERE day<date('now','-29 days')"); err != nil {
+					log.Printf("Family report retention cleanup: %v", err)
+				}
+				if _, err := db.Exec(`DELETE FROM metric_rollups WHERE bucket<?`, cutoff); err != nil {
+					log.Printf("metric retention cleanup: %v", err)
+				}
+				if _, err := db.Exec(`DELETE FROM device_logs WHERE recorded_at<?`, time.Now().Add(-31*24*time.Hour).UTC().Format(time.RFC3339Nano)); err != nil {
+					log.Printf("log retention cleanup: %v", err)
 				}
 			}
-			store.save()
-			store.Unlock()
-			store.ExpireJobs(time.Now())
-		}
-	}()
+		}()
 
+		// Periodic cleanup for offline status
+		go func() {
+			for {
+				time.Sleep(30 * time.Second)
+				store.Lock()
+				cutoff := time.Now().Add(-150 * time.Second)
+				for _, d := range store.devices {
+					if d.LastSeen.Before(cutoff) {
+						d.Status = "offline"
+					}
+				}
+				store.save()
+				store.Unlock()
+				store.ExpireJobs(time.Now())
+			}
+		}()
+
+	}
 	mux := http.NewServeMux()
 
 	// Static frontend
 	staticDir := "/app/static"
-	if _, err := os.Stat(staticDir); os.IsNotExist(err) {
+	if _, err := os.Stat(staticDir); nativeRoot != "" || os.IsNotExist(err) {
 		staticDir = "./static"
 	}
 	fs := http.FileServer(http.Dir(staticDir))
 	mux.Handle("/", fs)
 
 	dlDir := "/app/public/downloads"
-	if _, err := os.Stat(dlDir); os.IsNotExist(err) {
+	if _, err := os.Stat(dlDir); nativeRoot != "" || os.IsNotExist(err) {
 		dlDir = "./dist"
 	}
 	mux.HandleFunc("/downloads/base", func(w http.ResponseWriter, r *http.Request) {
@@ -1163,7 +1182,7 @@ func main() {
 			return
 		}
 		token := r.Header.Get("X-Enrollment-Token")
-		if !store.IsPendingEnrollmentToken(token) {
+		if !store.downloadAllowed(token, r.URL.Query().Get("os"), r.URL.Query().Get("arch")) {
 			http.Error(w, "A valid enrollment token issued by an authenticated administrator is required", http.StatusUnauthorized)
 			return
 		}
@@ -1219,11 +1238,7 @@ func main() {
 				return
 			}
 		}
-		values := settings.current()
-		rdHost, rdKey := values.RustDeskHost, values.RustDeskKey
-
-		// Embed payload: wsURL + "|" + token + "|" + rdHost + "|" + rdKey
-		payload := wsURL + "|" + token + "|" + rdHost + "|" + rdKey
+		payload := wsURL + "|" + token + "||"
 		customBinary := injectTrailer(baseBytes, payload)
 
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", targetName))
@@ -1239,13 +1254,20 @@ func main() {
 	mux.HandleFunc("/api/login", platform.login)
 	mux.HandleFunc("/api/logout", platform.logout)
 	platform.register(mux)
+	if background {
+		go func() {
+			t := time.NewTicker(3 * time.Second)
+			defer t.Stop()
+			for now := range t.C {
+				platform.runPatches(now.UTC())
+			}
+		}()
+	}
 
 	// Server info & agent install scripts
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"rustdesk_server": settings.current().RustDeskHost,
-		})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"attended_support": true})
 	})
 
 	// Machine-readable API index for service clients such as Hermes Agent.
@@ -1335,17 +1357,18 @@ func main() {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		var request struct {
-			OS   string `json:"os"`
-			Arch string `json:"arch"`
-		}
+		var request EnrollmentTarget
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&request); err != nil ||
 			(request.OS != "linux" && request.OS != "windows" && request.OS != "darwin") ||
 			(request.Arch != "amd64" && request.Arch != "arm64") || (request.OS == "windows" && request.Arch != "amd64") {
 			http.Error(w, "Supported targets: linux amd64/arm64, windows amd64, darwin amd64/arm64", http.StatusBadRequest)
 			return
 		}
-		token := store.GenerateOneTimeToken()
+		token, err := platform.issueEnrollment(actorFrom(r), request)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		actor, _ := r.Context().Value(actorKey{}).(string)
 		store.AddAudit(actor, "", "enrollment.token_created", "os="+request.OS+" arch="+request.Arch)
 		w.Header().Set("Cache-Control", "no-store")
@@ -1488,7 +1511,7 @@ func main() {
 			return
 		}
 		actor := actorFrom(r).Name
-		store.AddAudit(actor, req.DeviceID, "support."+req.Action, "RustDesk handoff initiated from dashboard")
+		store.AddAudit(actor, req.DeviceID, "support."+req.Action, "Support handoff initiated from dashboard")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "recorded"})
 	}))
@@ -1616,7 +1639,7 @@ func main() {
 
 					// Claim atomically and never replace another enrolled device's identity.
 					if roleOrDev == "pending_claim" {
-						if !store.BindTokenToDevice(token, candidateID) {
+						if !platform.claimEnrollment(token, &metrics) {
 							log.Print("Rejected reused enrollment or existing device identity")
 							return
 						}
@@ -1657,7 +1680,7 @@ func main() {
 		mux.ServeHTTP(w, r)
 	})
 	server := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              net.JoinHostPort(os.Getenv("RMM_LISTEN_HOST"), cfg.Port),
 		Handler:           secureMux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -1665,9 +1688,42 @@ func main() {
 		IdleTimeout:       90 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
+	return server, db
+}
+
+var nativeRoot string
+var nativeStartup func()
+
+func main() {
+	if nativeStartup != nil {
+		nativeStartup()
+	}
+	server, db := buildServer(true)
+	defer db.Close()
 	certFile, keyFile := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
 	if (certFile == "") != (keyFile == "") {
 		log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE must both be configured")
+	}
+	if os.Getenv("RMM_KEEP_LOOPBACK") == "1" {
+		host, port, err := net.SplitHostPort(server.Addr)
+		if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsPrivate() {
+			log.Fatal("RMM_KEEP_LOOPBACK requires a private IP in RMM_LISTEN_HOST")
+		}
+		local, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", port))
+		if err != nil {
+			log.Fatal(err)
+		}
+		go func() {
+			var err error
+			if certFile != "" {
+				err = server.ServeTLS(local, certFile, keyFile)
+			} else {
+				err = server.Serve(local)
+			}
+			if err != nil && err != http.ErrServerClosed {
+				log.Fatalf("Loopback listener failed: %v", err)
+			}
+		}()
 	}
 	var serveErr error
 	if certFile != "" {

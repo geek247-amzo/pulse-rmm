@@ -1,0 +1,69 @@
+﻿/* Appearance is applied in the document head, before the first paint. */
+.appearance {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.appearance h2 {margin:0}
+.appearance .hint {margin:4px 0 0}
+.themeChoices {display:flex;flex-wrap:wrap;gap:3px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#080c15aa}
+.themeChoices label {cursor:pointer;position:relative;flex:1}
+.themeChoices input {position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.themeChoices span {display:flex;gap:7px;align-items:center;justify-content:center;padding:9px 14px;color:var(--muted);font-weight:600;font-size:13px;border-radius:10px}
+.themeChoices svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.themeChoices label:hover span {color:var(--ink)}
+.themeChoices input:checked+span {color:#c4d7ff;background:#233555;box-shadow:0 1px 4px #0002}
+.themeChoices input:focus-visible+span {outline:2px solid var(--blue);outline-offset:1px}
+.workspace header {flex-wrap:wrap}
+.workspace .themeSelect {width:auto;margin:0;padding:7px 10px}
+@media(max-width:600px){
+  .themeChoices {width:100%}
+  .themeChoices span {padding:10px 5px;gap:4px;font-size:12px}
+}
+
+:root[data-theme=light] {
+  color-scheme:light;
+  --bg:#f3f6fb;--panel:#fff;--line:#d6dfec;--muted:#50627b;--ink:#17263c;
+  --blue:#2056b4;--cyan:#006e83;--green:#08724d;--red:#b62743;
+  --shadow:0 4px 16px #2943610a,0 1px 3px #29436108;
+  --soft:#edf3fb;--selected:#deebff;--outline:#b7c7dc;
+}
+[data-theme=light] body {background:var(--bg);color:var(--ink)}
+[data-theme=light] .glass,[data-theme=light] .sidebar,[data-theme=light] .toast {background:var(--panel);border-color:var(--line)}
+[data-theme=light] :is(.brand-logo,.pulse-brand) {background:#10192b;border-radius:10px;padding:4px 8px;box-sizing:border-box}
+[data-theme=light] :is(.field label,.eyebrow,.nav-label,.nav-btn,.nav-btn i,.sidebar-bottom,.crumb,.stat-top,.stat-note,.meter,.device-foot,.hint,.fact-label,.chart-title,.security-score,.range-btn,.log-meta,.view-toggle button) {color:var(--muted)}
+[data-theme=light] :is(.field input,.field select,.field textarea,.control,.btn,.os-option,.workspace input,.workspace textarea,.workspace button,.workspace select) {background:white;color:var(--ink);border-color:var(--outline)}
+[data-theme=light] :is(.btn:hover,.nav-btn:hover,.workspace button:hover,.themeChoices,.view-toggle,.security-check,.analysis-result,.workspace .message,.workspace .badge) {background:var(--soft);color:var(--ink)}
+[data-theme=light] :is(.nav-btn.active,.nav-btn.active i,.os-option.selected,.view-toggle button.active,.range-btn.active,.workspace nav button.active) {background:var(--selected);color:var(--blue);border-color:#b0c8ee}
+[data-theme=light] .themeChoices input:checked+span {background:white;color:var(--blue)}
+[data-theme=light] :is(.btn.primary,.workspace button.primary) {background:#2458bd;border-color:#2458bd;color:white;box-shadow:0 2px 5px #2247831a}
+[data-theme=light] :is(.btn.primary:hover,.workspace button.primary:hover) {background:#19489e}
+[data-theme=light] :is(.btn.danger,.log-level-error) {color:var(--red)}
+[data-theme=light] :is(.fact-value,.chart-current,.log-message) {color:var(--ink)}
+[data-theme=light] :is(.meter-track,.security-meter) {background:#dce5f1}
+[data-theme=light] .chart-gridline {stroke:var(--line)}
+[data-theme=light] .traffic-pie:after {background:white}
+[data-theme=light] :is(.list-row,.log-entry,.empty,.pill) {border-color:var(--line)}
+[data-theme=light] .pill:not(.online,.offline) {color:var(--muted);background:var(--soft)}
+[data-theme=light] :is(.stat-icon,.os-badge,.back-btn) {color:var(--blue)}
+[data-theme=light] .os-badge i {color:var(--blue)}
+[data-theme=light] #devicePage .metric svg {color:var(--blue)}
+[data-theme=light] :is(.connection-status.secure,.connection-status.connected) {background:#e6f7ef;color:var(--green);border-color:#aedcc9}
+[data-theme=light] .connection-status.checking {background:#e5f7fb;color:var(--cyan)}
+[data-theme=light] :is(.connection-status.insecure,.connection-status.offline,.check-unknown,.device-security.warn,.log-level-warning) {color:#835000;background:#fff5dc}
+[data-theme=light] .device-security.unknown {color:var(--muted)}
+[data-theme=light] .workspace :is(header,dialog) {background:white;color:var(--ink)}
+[data-theme=light] .workspace #notice {background:var(--selected)}
+[data-theme=light] .workspace .error {background:#ffe9ed!important;color:var(--red)}
+[data-theme=light] #firstSetup {background:white;color:var(--ink);border-color:var(--line)}
+[data-theme=light] #firstSetup :is(label,input) {color:var(--ink)}
+[data-theme=light] #firstSetup :is(input,fieldset) {border-color:var(--outline);background:white}
+
+[data-theme=light] #devicePage {--surface:#fff;--rule:var(--line);--muted:#50627b;--accent:var(--blue)}
+[data-theme=light] #devicePage .detail-hero {background:linear-gradient(110deg,#e7f1ff,white);border-color:var(--line)}
+[data-theme=light] #devicePage :is(.jump,.back-btn,.os-badge,#deviceInsights svg,#volumeRows svg,#assetMenu svg) {color:var(--blue)}
+[data-theme=light] #devicePage :is(#detailPlatform,#detailStatus .pill,.deviceTabs button,.metric small,#deviceInsights button>span:last-child) {color:var(--muted)}
+[data-theme=light] #devicePage :is(.metric div,#detailFacts>div:last-child dd) {color:var(--ink)}
+[data-theme=light] #devicePage :is(.deviceTabs,#detailStatus .pill+.pill) {border-color:var(--line)}
+[data-theme=light] #devicePage :is(.usageMeter,.os-badge) {background:#dce7f6;border-color:var(--line)}
+[data-theme=light] #devicePage :is(#detailActions .btn,.deviceTabs button,#assetFilter,.activitySearch,.chart-card,.security-check,#hardwareTelemetry .panel) {background:white;color:var(--ink);border-color:var(--outline)}
+[data-theme=light] #devicePage :is(.assetRow:nth-child(odd),#assetMenu strong,#deviceInsights strong,.deviceTabs button:hover,#deviceInsights button:hover,#assetMenu button:hover,#detailActions .btn:hover) {background:var(--soft);color:var(--ink)}
+[data-theme=light] #devicePage :is(.deviceTabs button[aria-pressed=true],#assetMenu button[aria-pressed=true],.range-btn.active),
+[data-theme=light] #shell:has(#devicePage.active) .nav-btn[data-page=devices] {background:var(--selected);color:var(--blue);border-color:var(--blue)}
+[data-theme=light] #devicePage #deviceInsights .attention {background:#fff1d7;color:#815000}

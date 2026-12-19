@@ -1,0 +1,62 @@
+﻿#enrollDirectory,.policyGrid,.reportFilters{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));margin:22px 0 18px}
+#enrollDirectory label,.policyGrid label,.reportFilters label{display:grid;min-width:0;gap:7px;color:var(--muted);font-weight:600;font-size:13px}
+.selectGlass{position:relative;display:flex;align-items:center;min-width:0}
+.selectGlass i,.selectGlass:after{position:absolute;pointer-events:none;color:var(--blue)}
+.selectGlass i{left:15px;width:15px;text-align:center;font-size:14px;z-index:1}
+#enrollDirectory{display:flex;flex-wrap:wrap}
+#enrollDirectory label{flex:1 1 210px}
+.selectGlass:after{content:'';right:18px;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+#enrollDirectory select,#view-mdm select,#reportsPage select{
+ width:100%;min-width:0;max-width:100%;font:500 14px/1.4 system-ui,sans-serif;cursor:pointer;
+ color:var(--ink);border-radius:13px;border:1px solid #adc9ff38;
+ background:linear-gradient(115deg,#becfff12,#a0c6ff06);backdrop-filter:blur(16px);
+ box-shadow:inset 0 1px #ffffff0f,0 3px 10px #0611290a;
+ padding:13px 14px;transition:border-color .16s,background-color .16s,box-shadow .16s;
+}
+#enrollDirectory select{appearance:none;padding-inline:40px 34px;text-overflow:ellipsis}
+[data-theme=light] :is(#enrollDirectory,#view-mdm,#reportsPage) select{border-color:#3e619f40;background:linear-gradient(115deg,#e6effe99,#edf3ff44);box-shadow:inset 0 1px #ffffffbc,0 2px 6px #274a8708}
+:is(#enrollDirectory,#view-mdm,#reportsPage) select option{color:var(--ink);background:var(--bg)}
+:is(#enrollDirectory,#view-mdm,#reportsPage) select:hover:not(:disabled){background-color:#749fee19;border-color:var(--blue)}
+:is(#enrollDirectory,#view-mdm,#reportsPage) select:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#enrollDirectory select:disabled{opacity:.66;cursor:default}
+.selectGlass:has(select:disabled) :is(i),.selectGlass:has(select:disabled):after{color:var(--muted)}
+@supports (appearance:base-select){
+ #enrollDirectory select,#enrollDirectory select::picker(select){appearance:base-select}
+ #enrollDirectory select::picker-icon{display:none}
+ #enrollDirectory select::picker(select){
+   margin-block:6px;max-height:min(330px,45vh);border:1px solid var(--line);
+   border-radius:14px;padding:5px;background:color-mix(in srgb,var(--bg) 91%,transparent);
+   backdrop-filter:blur(24px);box-shadow:0 12px 30px #06112926;color:var(--ink)
+ }
+ #enrollDirectory select option{padding:10px 12px;border-radius:9px;background:transparent;font-size:14px}
+ #enrollDirectory select option:checked{background:#6799ed21;color:var(--blue)}
+ #enrollDirectory select option:is(:focus-visible,:hover){background:#6799ed30}
+}
+#policyFields{border:0;margin:0;padding:0;min-width:0}
+#policyFields h3,#reportsPage #reportBody h2{margin:22px 0 8px}
+#policyFields .hint,#reportsPage .hint{line-height:1.6;margin:8px 0 14px;max-width:82ch;font-size:13px}
+#view-mdm button:disabled{opacity:.5;cursor:not-allowed}
+.kidsSection{padding:20px 0;border-top:1px solid var(--line);margin-top:22px}
+.kidsSection input{accent-color:var(--blue);width:18px;height:18px;margin:0 10px 0 0;vertical-align:middle}
+.familyToggle{font-size:17px;font-weight:600}
+.policyButtons{display:flex;gap:10px;flex-wrap:wrap}
+.familyCards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));margin:20px 0}
+.familyCards>div{padding:16px;border:1px solid var(--line);border-radius:14px;background:#729ffa0a}
+.familyCards strong{font-size:24px;margin-top:6px;display:block;font-variant-numeric:tabular-nums}
+.appObservation{display:grid;grid-template-columns:minmax(86px,1fr) 3fr max-content;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.appObservation progress{width:100%;min-width:0;accent-color:var(--blue);height:10px}
+.familyTable{overflow:auto}
+.familyTable table{width:100%;white-space:nowrap;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.familyTable :is(td,th){padding:12px;border-bottom:1px solid var(--line)}
+.familyTable th{color:var(--muted);font-weight:500}
+.familyTable tr>:first-child{text-align:left}
+#reportsPage .panel,#view-mdm .panel{min-width:0}
+@media(max-width:600px){
+ #enrollDirectory label{flex-basis:100%}
+ .policyGrid,.reportFilters{grid-template-columns:minmax(0,1fr)}
+ #shell .sidebar{padding-inline:5px;gap:1px}
+ #shell .sidebar .nav-btn{min-width:0;flex:1;padding-inline:0}
+ .appObservation{font-size:12px;gap:8px}
+ .familyCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .familyCards>div{padding:10px}.familyCards strong{font-size:18px}
+}

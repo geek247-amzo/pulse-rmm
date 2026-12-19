@@ -3,6 +3,22 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  native-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: server/go.sum
+      - run: node scripts/build-native.mjs --agents-only
+      - run: go build -tags=nativebundle -o ../native-test.exe ./cmd/server
+        working-directory: server
+      - run: node tests/native-install.mjs ./native-test.exe
   test:
     runs-on: ubuntu-latest
     steps:

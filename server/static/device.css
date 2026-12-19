@@ -1,0 +1,158 @@
+/* Device workspace */
+.main:has(#devicePage.active){max-width:1580px;padding-top:18px}
+.main:has(#devicePage.active) .topbar{margin-bottom:16px}
+#devicePage{--surface:#121a29;--rule:#293449;--muted:#a6b5cc;--accent:#7facff;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;container-type:inline-size}
+#devicePage [hidden]{display:none!important}
+#devicePage :is(button,input,select):focus-visible{outline:2px solid #85ddf9;outline-offset:2px}
+#devicePage :is(.glass,.metric){background:var(--surface);border:1px solid var(--rule);box-shadow:none;backdrop-filter:none;border-radius:15px}
+#devicePage :is(.panel,h1,h2,h3,dl,dd,.back-btn){margin:0}
+#devicePage :is(.panel,.metric){min-width:0;padding:20px 22px}
+#devicePage h2{font-size:17px;letter-spacing:-.35px;line-height:1.4}
+#devicePage h3{font-size:15px;letter-spacing:-.15px}
+#devicePage :is(.muted,.hint,.pill,.security-check-evidence,.chart-title,.log-meta){font-size:13px!important;line-height:1.5}
+#devicePage :is(.hint,.muted,.security-check-evidence){color:var(--muted)}
+#devicePage :is(.btn,.back-btn,.jump,.range-btn){font-size:14px;min-height:36px;font-weight:550}
+#devicePage :is(.jump,.back-btn){color:#a9c7ff;border:0;background:none;padding:4px 0}
+#devicePage :is(.jump,.back-btn):hover{color:white;text-decoration:underline}
+.deviceTools{display:flex;justify-content:space-between;margin:0 0 10px}
+#devicePage .detail-hero{background:linear-gradient(105deg,#182842 0%,#121b2d 70%);padding:21px 24px;border-color:#344564;gap:16px;flex-wrap:wrap}
+#devicePage .detail-identity{min-width:0;gap:18px}
+#devicePage .detail-identity>div{min-width:0;overflow-wrap:anywhere}
+#devicePage .os-badge{width:58px;height:58px;border-radius:14px;background:#1e3658;border:1px solid #335077;flex-shrink:0}
+#detailOSBadge svg{width:32px;height:32px}
+#devicePage #detailPlatform{color:#afc6eb;font-weight:500;font-size:13px;letter-spacing:0;text-transform:none}
+#devicePage #detailTitle{font-size:29px;line-height:1.3;letter-spacing:-.8px}
+#devicePage #detailStatus{margin:5px 0 0;gap:12px;display:flex;flex-wrap:wrap;align-items:center}
+#devicePage #detailStatus .pill{background:none;border:none;line-height:1.4;padding:0;color:#c6d3e8}
+#devicePage #detailStatus .pill+.pill{border-left:1px solid #3c4e6b;padding-left:12px;border-radius:0}
+#detailActions .btn{background:#213351;border-color:#415a80;border-radius:9px}
+#detailActions .btn:hover{background:#304a71}
+.deviceTabs{position:relative;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;padding:0;margin:10px 0 18px;border-bottom:1px solid #34435b}
+.deviceTabs button{padding:15px 18px 13px;background:none;border:0;border-bottom:3px solid transparent;color:#abbad2;font-size:15px;font-weight:550;white-space:nowrap}
+.deviceTabs button[aria-pressed=true]{border-color:#88b4ff;color:#bad3ff}
+.deviceTabs button:hover,#deviceInsights button:hover,#assetMenu button:hover{background:#1c2b43;color:white}
+#devicePage .deviceTabs button:focus-visible{outline-offset:-3px}
+.deviceView,#pulseMetrics,.summaryColumns{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#pulseMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+#devicePage .metric{display:grid;gap:4px;align-content:start;padding:18px 20px;position:relative}
+.metric div{display:flex;align-items:center;gap:9px;color:#d6e0f2;font-size:14px;font-weight:550}
+.metric svg{color:var(--accent)}
+.metric strong{font-size:30px;font-weight:620;letter-spacing:-.9px;line-height:1.3}
+.metric small{font-size:20px;color:#b9c8df;margin-left:2px}
+.metric>span{font-size:13px;color:var(--muted)}
+#devicePage .usageMeter{display:block;height:6px;border-radius:8px;background:#28374d;overflow:hidden}
+#devicePage .usageMeter span{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.metric .usageMeter{margin-top:9px}
+.summaryColumns{grid-template-columns:1.18fr 1fr}
+#devicePage .panel-head{margin-bottom:12px;flex-wrap:wrap;min-height:34px}
+#detailFacts>div,#deviceInsights button,#volumeRows>div,.assetRow{border:0;border-top:1px solid var(--rule);padding:12px 0;min-height:48px;display:flex;align-items:center;gap:12px;width:100%;overflow-wrap:anywhere}
+#detailFacts>div{display:grid;grid-template-columns:minmax(120px,29%) 1fr}
+#detailFacts dt,#volumeRows span,.assetRow span{color:var(--muted)}
+#detailFacts dd,.assetRow b,#volumeRows b{font-weight:500}
+#detailFacts>div:last-child dd{font:13px ui-monospace,monospace;color:#c5d2ea}
+#deviceInsights button,#assetMenu button{font:inherit;background:transparent;text-align:left}
+#deviceInsights svg,#volumeRows svg,#assetMenu svg{color:#9dbfff;flex-shrink:0}
+#deviceInsights button>span:last-child{color:#93a8c9;font-size:20px;line-height:1}
+#deviceInsights strong,#assetMenu strong{margin-left:auto;font-size:13px;font-weight:600;color:#c7d9fb;background:#21304a;border-radius:6px;padding:2px 9px}
+#deviceInsights .attention{color:#ffcf84;background:#3a3025}
+#volumeRows>div{--accent:#67d7b1;font-size:14px}
+#volumeRows b{flex:1}
+#volumeRows .usageMeter{width:26%}
+#volumeRows strong{font-weight:550;min-width:80px;text-align:right}
+#devicePage .assetLayout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;border-top:1px solid var(--rule);padding-top:18px}
+#assetMenu{border-right:1px solid var(--rule);padding-right:15px}
+#assetMenu button{width:100%;display:flex;gap:10px;align-items:center;border:0;padding:12px 10px;border-radius:8px;margin-bottom:4px}
+#assetMenu button[aria-pressed=true]{background:#243858;color:#c5d9ff}
+#assetFilter,.activitySearch{max-width:100%;min-width:0;background:#0b1220;border:1px solid #364764;padding:9px 12px;border-radius:8px;color:white}
+#assetContent{max-height:57vh;overflow:auto;scrollbar-width:thin}
+.assetRow{justify-content:space-between;padding:12px 8px;flex-wrap:wrap}
+.assetRow:nth-child(odd){background:#162033}
+.assetRow .usageMeter{width:18%;flex-shrink:0}
+#devicePage :is(.chart-card,.security-check,#hardwareTelemetry .panel){background:#0e1624;border:1px solid var(--rule);border-radius:11px}
+#devicePage #chartGrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+#chartGrid>*{grid-column:span 2}
+#chartGrid>*:nth-child(n+4){grid-column:span 3}
+#devicePage :is(.list-row,.security-check-head,.security-check,.log-message,.field label,.chart-card,.chart-card .hint){font-size:14px;overflow-wrap:anywhere}
+#devicePage :is(.list-row,.log-meta){flex-wrap:wrap}
+#devicePage :is(.scroll-list,.chart-card,.inventory-grid>*,.form-grid>*,.assetBody){min-width:0}
+#devicePage .inventory-grid{margin:0;gap:16px}
+#devicePage .scroll-list{max-height:440px}
+#devicePage #hardwareTelemetry{align-items:start;gap:12px}
+#devicePage #hardwareTelemetry p{margin:8px 0 0}
+#devicePage #hardwareTelemetry .panel{padding:15px}
+#devicePage #securityScore{font-size:19px}
+#devicePage .security-check{padding:16px}
+#devicePage .log-entry{font-size:14px}
+#devicePage .range-btn{padding:5px 10px}
+#devicePage pre{white-space:pre-wrap;word-break:break-word}
+@container (max-width: 980px){
+  #pulseMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .summaryColumns{grid-template-columns:minmax(0,1fr)}
+  #devicePage .assetLayout{grid-template-columns:minmax(0,1fr)}
+  #assetMenu{display:flex;overflow:auto;padding:0;border:0}
+  #assetMenu button{width:auto;white-space:nowrap}
+  #devicePage #networkAnalytics{grid-template-columns:minmax(0,1fr)}
+  .deviceTabs button{padding-inline:13px}
+}
+@container (max-width: 680px){
+  #devicePage :is(.metric,.panel,.detail-hero){padding:15px}
+  #devicePage .detail-hero{align-items:flex-start}
+  #devicePage .detail-identity{gap:12px;align-items:flex-start}
+  #devicePage .os-badge{width:42px;height:42px;font-size:20px}
+  #devicePage #detailStatus{gap:7px}
+  #devicePage #detailStatus .pill:last-child{flex-basis:100%;border:0;padding:0}
+  #devicePage #detailTitle{font-size:24px}
+  #devicePage .detail-hero .hero-actions{width:100%;display:flex;flex-wrap:wrap}
+  #devicePage .detail-hero .btn{flex:1}
+  #devicePage :is(#hardwareTelemetry,.field-row,.inventory-grid,.security-checks,#chartGrid){grid-template-columns:minmax(0,1fr)}
+  #devicePage #chartGrid>*{grid-column:1}
+  #pulseMetrics,.deviceView,.summaryColumns{gap:10px}
+  #devicePage .metric{padding:14px 12px}
+  .metric strong{font-size:24px}
+  .metric div{font-size:13px;gap:6px}
+  .metric>span{font-size:12px}
+  #detailFacts>div{grid-template-columns:minmax(0,1fr);gap:3px}
+  #volumeRows>div{flex-wrap:wrap}
+  #volumeRows .usageMeter{width:55%}
+  #deviceInsights button{gap:8px}
+  #deviceInsights strong{padding:3px 6px}
+  #devicePage .panel-head{gap:6px}
+  #devicePage :is(.range-control,.hero-actions){flex-wrap:wrap}
+  #devicePage .range-btn{padding:5px 9px}
+  #devicePage .deviceTabs{scrollbar-width:thin}
+  #devicePage .deviceTabs button{padding:12px 10px;font-size:14px}
+}
+
+.activitySearch{width:100%;margin:8px 0}
+#devicePage .field-row{display:grid;grid-template-columns:1fr 1fr minmax(94px,.5fr)}
+#devicePage .field-row .field{min-width:0}
+#devicePage .field-row :is(input,select){width:100%;min-width:0}
+#devicePage .field-row label{display:block}
+#devicePage .chart-svg{max-width:100%}
+#devicePage .metric .usageMeter{margin-top:10px}
+#devicePage .usageMeter{margin:0}
+#devicePage #view-access button{margin:6px 4px 4px 0;white-space:normal}
+#devicePage :is(.metric,.detail-identity) svg{flex-shrink:0}
+#devicePage #deviceInsights .attention{color:#ffcf84;background:#3a3025}
+#devicePage .detail-hero .hero-actions{margin:0}
+.sidebar .nav-btn{text-decoration:none}
+.sidebar .nav-btn[data-page=devices]:has(~ .nav-btn){font-weight:550}
+#shell:has(#devicePage.active) .nav-btn[data-page=devices]{background:#1d3051;color:#c6dcff}
+@container (max-width:680px){
+ #devicePage .field-row{grid-template-columns:minmax(0,1fr)}
+ #devicePage .deviceTabs{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:8px}
+ #devicePage .deviceTabs button{flex:1 1 auto;padding:8px 6px;border-radius:7px;border:1px solid transparent;background:#141d2d;font-size:13px}
+ #devicePage .deviceTabs button[aria-pressed=true]{background:#223a5f;border-color:#466796}
+ #devicePage .detail-hero .hero-actions{width:100%}
+ #devicePage .detail-hero .hero-actions .btn{max-width:none}
+ #assetMenu{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ #assetMenu button{font-size:13px;gap:6px;padding:8px;white-space:normal}
+ #assetMenu svg{display:none}
+ #assetMenu strong{padding:2px 6px}
+ #assetFilter{width:100%}
+}
+
+.trendStats{font-size:13px;color:var(--muted);padding-top:8px;border-top:1px solid var(--rule)}
+#devicePage .range-btn.active{background:#243e67;color:#d5e6ff;border-color:#4b6996}
+#devicePage .assetRow b{min-width:0}
+#devicePage .deviceView .assetLayout .assetRow .usageMeter{min-width:80px}

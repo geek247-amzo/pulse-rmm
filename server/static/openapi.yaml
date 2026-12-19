@@ -17,9 +17,9 @@ paths:
   /api/info:
     get:
       security: []
-      summary: Public RustDesk server configuration
+      summary: Support capability information
       responses:
-        '200': { description: RustDesk connection details }
+        '200': { description: Attended support availability }
   /api/login:
     post:
       security: []
@@ -158,19 +158,17 @@ paths:
       responses:
         '200': { description: Settings and configured flags }
     put:
-      summary: Update selected AI provider and RustDesk settings; administrator account only
+      summary: Update selected AI provider and model; administrator account only
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [provider, model, rustdesk_host, rustdesk_key]
+              required: [provider, model]
               properties:
-                provider: { type: string, enum: [api_key, codex] }
+                provider: { type: string, enum: [api_key, codex, lmstudio, ollama] }
                 model: { type: string }
-                rustdesk_host: { type: string }
-                rustdesk_key: { type: string }
                 openai_key: { type: string, writeOnly: true }
       responses:
         '200': { description: Saved settings with secrets redacted }
@@ -262,7 +260,7 @@ paths:
         '201': { description: Maintenance window }
   /api/support-session:
     post:
-      summary: Record a RustDesk support handoff
+      summary: Record a legacy support handoff
       requestBody:
         required: true
         content:

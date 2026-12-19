@@ -79,11 +79,5 @@ func TestLegacyStoreLoadsAndUsesPrivatePermissions(t *testing.T) {
 		t.Fatal("legacy JSON store did not load")
 	}
 	s.save()
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm()&0077 != 0 {
-		t.Fatalf("store permissions too broad: %o", info.Mode().Perm())
-	}
+	checkLegacyProtection(t, path)
 }

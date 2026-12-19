@@ -42,7 +42,10 @@ curl --fail --silent --show-error \
 - `GET /api/jobs?device_id=...`, `GET /api/audit` — job and audit inspection.
 - `POST /api/command` — queue an OS command for an online management agent. Commands are audit logged and run with the agent process's OS permissions. An unanswered queued job is marked failed after two minutes; a late agent result can still replace that timeout with the actual outcome. Telemetry-only agents reject commands.
 - `GET|POST /api/alerts`, `GET|POST /api/maintenance` — fleet policies and coordination windows.
-- `POST /api/support-session` — audited RustDesk handoff record; it does not itself create a desktop session.
+- `GET|POST /api/v1/patches?device_id=ID` lists patch jobs, approves a system update (confirm the hostname and supply an optional RFC 3339 time in at), or cancels an undispatched job by ID in cancel.
+- `GET|POST|DELETE /api/v1/assistant` reads, extends or clears the current session's read-only assistant conversation. Supply question, page and optional device. No assistant output is executed.
+- `POST /api/v1/desktop` validates an enrolled private address and returns a native RDP profile or VNC URI. This records a launch request only.
+- `POST /api/v1/screen` pairs two authorized browser sessions for attended, view-only WebRTC sharing.
 - `GET|PUT /api/settings`, `GET /api/settings/openai/models` — integration settings and model discovery. OpenAI secrets are write-only and settings are administrator-only; model discovery uses the selected provider.
 - `POST /api/settings/codex/login`, `GET /api/settings/codex/status`, `POST /api/settings/codex/logout` — administrator-only ChatGPT/Codex device sign-in, status and disconnect. Provider selection chooses API-key billing or the signed-in account's plan allowance for endpoint triage.
 

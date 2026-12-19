@@ -16,9 +16,11 @@ type Category struct {
 }
 
 type Snapshot struct {
-	Disks    Category  `json:"disks"`
-	At       time.Time `json:"collected_at"`
-	Volumes  Category  `json:"volumes"`
-	Software Category  `json:"software"`
-	Updates  Category  `json:"available_package_updates"`
+	Sessions  Category  `json:"sessions"`
+	Privilege string    `json:"privilege,omitempty"`
+	Disks     Category  `json:"disks"`
+	At        time.Time `json:"collected_at"`
+	Volumes   Category  `json:"volumes"`
+	Software  Category  `json:"software"`
+	Updates   Category  `json:"available_package_updates"`
 }

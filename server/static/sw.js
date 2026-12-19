@@ -1,5 +1,5 @@
-const CACHE_NAME='pulse-shell-v1';
-const APP_SHELL=['/','/index.html','/manifest.webmanifest','/pulse-logo.png','/icon.png','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/favicon.ico'];
+const CACHE_NAME='pulse-shell-v7';
+const APP_SHELL=['/','/policy.js','/policy.css','/screen.js','/operations.js','/operations.css','/theme.css','/theme.js','/device.css','/device.js','/setup.js','/index.html','/manifest.webmanifest','/pulse-logo.png','/icon.png','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/favicon.ico'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('pulse-shell-')&&key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

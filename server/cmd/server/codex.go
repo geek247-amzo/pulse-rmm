@@ -15,13 +15,13 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
+
 	"time"
 )
 
 // codexAppServer is a private, loopback-free stdio connection to Codex. The
-// child runs as an unprivileged UID with an isolated home/workspace so model
-// requests cannot read PulseRMM's data volume or modify the host.
+// child has a dedicated home and workspace. Native Windows uses the host
+// account, while the root Unix deployment drops to a separate UID.
 type codexAppServer struct {
 	home      string
 	workspace string
@@ -58,6 +58,10 @@ func newCodexAppServer(dataDir string) *codexAppServer {
 }
 
 func (c *codexAppServer) ensure(ctx context.Context) error {
+	executable := codexExecutable()
+	if executable == "" {
+		return fmt.Errorf("Codex CLI not found on the server")
+	}
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	if c.started {
@@ -66,6 +70,10 @@ func (c *codexAppServer) ensure(ctx context.Context) error {
 	c.started = true
 	root := filepath.Dir(c.home)
 	if err := os.MkdirAll(root, 0700); err != nil {
+		c.startErr = err
+		return err
+	}
+	if err := protectCodexRoot(root); err != nil {
 		c.startErr = err
 		return err
 	}
@@ -112,12 +120,10 @@ func (c *codexAppServer) ensure(ctx context.Context) error {
 			return err
 		}
 	}
-	cmd := exec.Command("codex", "app-server")
+	cmd := exec.Command(executable, "app-server")
 	cmd.Dir = c.workspace
 	cmd.Env = append(os.Environ(), "HOME="+c.home, "CODEX_HOME="+c.home, "USER=codexrunner")
-	if os.Geteuid() == 0 {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 10001, Gid: 10001}}
-	}
+	configureRunner(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		c.startErr = err
@@ -350,7 +356,7 @@ func (c *codexAppServer) models(ctx context.Context) ([]string, error) {
 	return models, nil
 }
 
-func (c *codexAppServer) complete(ctx context.Context, model, instructions, input string) (string, error) {
+func (c *codexAppServer) complete(ctx context.Context, model, instructions, input, screenshot string) (string, error) {
 	if err := c.ensure(ctx); err != nil {
 		return "", err
 	}
@@ -364,7 +370,7 @@ func (c *codexAppServer) complete(ctx context.Context, model, instructions, inpu
 	c.turnMu.Lock()
 	defer c.turnMu.Unlock()
 	threadRaw, err := c.call(ctx, "thread/start", map[string]any{
-		"model": model, "cwd": c.workspace, "approvalPolicy": "never", "permissions": ":read-only",
+		"model": model, "cwd": c.workspace, "approvalPolicy": "never", "permissions": ":read-only", "ephemeral": true, "config": map[string]any{"features.shell_tool": false, "features.unified_exec": false, "web_search": "disabled"},
 	})
 	if err != nil {
 		return "", err
@@ -380,9 +386,13 @@ func (c *codexAppServer) complete(ctx context.Context, model, instructions, inpu
 	for len(c.events) > 0 {
 		<-c.events
 	}
+	items := []map[string]string{{"type": "text", "text": instructions + "\n\n" + input}}
+	if screenshot != "" {
+		items = append(items, map[string]string{"type": "image", "url": screenshot})
+	}
 	turnRaw, err := c.call(ctx, "turn/start", map[string]any{
 		"threadId": thread.Thread.ID,
-		"input":    []map[string]string{{"type": "text", "text": instructions + "\n\n" + input}},
+		"input":    items,
 		"cwd":      c.workspace, "approvalPolicy": "never", "permissions": ":read-only", "model": model,
 	})
 	if err != nil {
@@ -450,12 +460,19 @@ func (c *codexAppServer) complete(ctx context.Context, model, instructions, inpu
 	}
 }
 
-func runConfiguredAI(ctx context.Context, settings platformValues, instructions, input string, maxOutput int) (string, error) {
+func runConfiguredAI(ctx context.Context, settings platformValues, instructions, input string, maxOutput int, images ...string) (string, error) {
+	screenshot := ""
+	if len(images) > 0 {
+		screenshot = images[0]
+	}
+	if localEndpoint(settings.Provider) != "" {
+		return localChat(ctx, settings, instructions, input, maxOutput, screenshot)
+	}
 	if settings.Provider == "codex" {
 		if settings.Codex == nil {
 			return "", errors.New("Codex provider is unavailable")
 		}
-		return settings.Codex.complete(ctx, settings.Model, instructions, input)
+		return settings.Codex.complete(ctx, settings.Model, instructions, input, screenshot)
 	}
 	if settings.OpenAIKey == "" {
 		return "", errors.New("OpenAI API key is not configured")
@@ -464,7 +481,11 @@ func runConfiguredAI(ctx context.Context, settings platformValues, instructions,
 	if model == "" {
 		model = "gpt-4.1-mini"
 	}
-	body, err := json.Marshal(map[string]any{"model": model, "store": false, "max_output_tokens": maxOutput, "instructions": instructions, "input": input})
+	var content any = input
+	if screenshot != "" {
+		content = []any{map[string]any{"role": "user", "content": []any{map[string]string{"type": "input_text", "text": input}, map[string]string{"type": "input_image", "image_url": screenshot}}}}
+	}
+	body, err := json.Marshal(map[string]any{"model": model, "store": false, "max_output_tokens": maxOutput, "instructions": instructions, "input": content})
 	if err != nil {
 		return "", err
 	}

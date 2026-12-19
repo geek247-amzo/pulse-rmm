@@ -40,10 +40,8 @@ const MagicTrailer = "__PULSE_RMM_FOOTER__"
 var deviceIDOverride string
 
 type EmbeddedConfig struct {
-	ServerURL    string
-	Token        string
-	RustDeskHost string
-	RustDeskKey  string
+	ServerURL string
+	Token     string
 }
 
 func readEmbeddedConfig() (*EmbeddedConfig, error) {
@@ -97,12 +95,6 @@ func readEmbeddedConfig() (*EmbeddedConfig, error) {
 	if len(parts) >= 2 {
 		cfg.Token = parts[1]
 	}
-	if len(parts) >= 3 {
-		cfg.RustDeskHost = parts[2]
-	}
-	if len(parts) >= 4 {
-		cfg.RustDeskKey = parts[3]
-	}
 	return cfg, nil
 }
 
@@ -123,90 +115,29 @@ func autoInstallSelf() {
 		targetExe := filepath.Join(targetDir, "rmm-agent.exe")
 
 		if strings.EqualFold(currExe, targetExe) {
+			watchUninstall()
+			if err := registerInstalledApp(targetExe); err != nil {
+				log.Printf("Windows app registration: %v", err)
+			}
 			return
 		}
-
 		if err := copyFile(currExe, targetExe); err == nil {
-			// 1. Register HKCU Run key — no admin or UAC required, survives reboots
-			_ = exec.Command("reg", "add",
-				`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`,
-				"/v", "PulseRMM",
-				"/t", "REG_SZ",
-				"/d", targetExe,
-				"/f",
-			).Run()
-
-			// 2. Launch installed copy detached — GUI subsystem means zero console ever
+			if err := registerInstalledApp(targetExe); err != nil {
+				log.Fatal(err)
+			}
 			cmd := exec.Command(targetExe)
 			setSysProcAttr(cmd)
-			_ = cmd.Start()
-
+			if err := cmd.Start(); err != nil {
+				log.Fatal(err)
+			}
 			os.Exit(0)
+		} else {
+			log.Fatal(err)
 		}
 
-	case "linux":
-		home, _ := os.UserHomeDir()
-		targetDir := filepath.Join(home, ".local", "share", "pulsermm")
-		_ = os.MkdirAll(targetDir, 0755)
-		targetExe := filepath.Join(targetDir, "rmm-agent")
-
-		if currExe == targetExe {
-			return
-		}
-
-		if err := copyFile(currExe, targetExe); err == nil {
-			_ = os.Chmod(targetExe, 0755)
-
-			autostartDir := filepath.Join(home, ".config", "autostart")
-			_ = os.MkdirAll(autostartDir, 0755)
-			desktopFile := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=PulseRMM\nExec=%s -daemon\nHidden=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", targetExe)
-			_ = os.WriteFile(filepath.Join(autostartDir, "pulsermm.desktop"), []byte(desktopFile), 0644)
-
-			cmd := exec.Command(targetExe, "-daemon")
-			setSysProcAttr(cmd)
-			_ = cmd.Start()
-			os.Exit(0)
-		}
-
-	case "darwin":
-		home, _ := os.UserHomeDir()
-		targetDir := filepath.Join(home, "Library", "Application Support", "PulseRMM")
-		_ = os.MkdirAll(targetDir, 0755)
-		targetExe := filepath.Join(targetDir, "rmm-agent")
-
-		if currExe == targetExe {
-			return
-		}
-
-		if err := copyFile(currExe, targetExe); err == nil {
-			_ = os.Chmod(targetExe, 0755)
-			launchAgentsDir := filepath.Join(home, "Library", "LaunchAgents")
-			_ = os.MkdirAll(launchAgentsDir, 0755)
-			plistFile := filepath.Join(launchAgentsDir, "com.pulse.rmm.plist")
-			plistContent := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>com.pulse.rmm</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>%s</string>
-        <string>-daemon</string>
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-</dict>
-</plist>`, targetExe)
-			_ = os.WriteFile(plistFile, []byte(plistContent), 0644)
-			_ = exec.Command("launchctl", "load", plistFile).Run()
-
-			cmd := exec.Command(targetExe, "-daemon")
-			setSysProcAttr(cmd)
-			_ = cmd.Start()
-			os.Exit(0)
+	case "linux", "darwin":
+		if err := installUnixAgent(currExe); err != nil {
+			log.Fatal(err)
 		}
 	}
 }
@@ -218,7 +149,7 @@ func copyFile(src, dst string) error {
 	}
 	defer in.Close()
 
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
 	if err != nil {
 		return err
 	}
@@ -229,6 +160,8 @@ func copyFile(src, dst string) error {
 }
 
 type DeviceMetrics struct {
+	PatchCapable      bool                `json:"patch_capable,omitempty"`
+	PatchSource       string              `json:"patch_source,omitempty"`
 	AgentAccess       string              `json:"agent_access,omitempty"`
 	TemperatureStatus string              `json:"temperature_status,omitempty"`
 	AgentMode         string              `json:"agent_mode,omitempty"`
@@ -253,15 +186,15 @@ type DeviceMetrics struct {
 	UsedDisk          uint64              `json:"used_disk"`
 	DiskPercent       float64             `json:"disk_percent"`
 	IPAddresses       []string            `json:"ip_addresses"`
-	RustDeskSetup     string              `json:"rustdesk_setup,omitempty"`
-	SSHReady          *bool               `json:"ssh_ready,omitempty"`
-	RustDeskID        string              `json:"rustdesk_id,omitempty"`
-	Network           []NetworkMetric     `json:"network"`
-	Processes         []ProcessMetric     `json:"processes"`
-	Services          []ServiceMetric     `json:"services"`
-	Security          []SecurityCheck     `json:"security_checks,omitempty"`
-	Logs              []DeviceLogEntry    `json:"logs,omitempty"`
-	LogStatus         string              `json:"log_collection_status,omitempty"`
+
+	SSHReady *bool `json:"ssh_ready,omitempty"`
+
+	Network   []NetworkMetric  `json:"network"`
+	Processes []ProcessMetric  `json:"processes"`
+	Services  []ServiceMetric  `json:"services"`
+	Security  []SecurityCheck  `json:"security_checks,omitempty"`
+	Logs      []DeviceLogEntry `json:"logs,omitempty"`
+	LogStatus string           `json:"log_collection_status,omitempty"`
 }
 
 type CPUCoreSpeed struct {
@@ -378,41 +311,7 @@ func collectDeviceLogs() ([]DeviceLogEntry, string) {
 			logCache = append(logCache, DeviceLogEntry{ID: hex.EncodeToString(sum[:]), RecordedAt: ts, Level: level, Source: source, Message: msg})
 		}
 	case "windows":
-		ps := `Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2,3;StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 40 -ErrorAction SilentlyContinue | Select-Object TimeCreated,ProviderName,LevelDisplayName,Message | ConvertTo-Json -Compress`
-		data, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).Output()
-		if err != nil {
-			logCacheStatus = "unavailable"
-			return nil, logCacheStatus
-		}
-		var rows []struct {
-			TimeCreated                             time.Time
-			ProviderName, LevelDisplayName, Message string
-		}
-		if json.Unmarshal(data, &rows) != nil {
-			var one struct {
-				TimeCreated                             time.Time
-				ProviderName, LevelDisplayName, Message string
-			}
-			if json.Unmarshal(data, &one) == nil {
-				rows = []struct {
-					TimeCreated                             time.Time
-					ProviderName, LevelDisplayName, Message string
-				}{one}
-			}
-		}
-		logCacheStatus = "available"
-		for _, r := range rows {
-			msg := r.Message
-			if len(msg) > 1200 {
-				msg = msg[:1200]
-			}
-			sum := sha256.Sum256([]byte(r.TimeCreated.UTC().Format(time.RFC3339Nano) + r.ProviderName + msg))
-			level := "warning"
-			if strings.Contains(strings.ToLower(r.LevelDisplayName), "error") || strings.Contains(strings.ToLower(r.LevelDisplayName), "critical") {
-				level = "error"
-			}
-			logCache = append(logCache, DeviceLogEntry{ID: hex.EncodeToString(sum[:]), RecordedAt: r.TimeCreated.UTC(), Level: level, Source: r.ProviderName, Message: msg})
-		}
+		logCache, logCacheStatus = windowsEvents()
 	}
 	return append([]DeviceLogEntry(nil), logCache...), logCacheStatus
 }
@@ -451,7 +350,7 @@ func collectServices() []ServiceMetric {
 	var command *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		command = exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "Get-Service | Where-Object {$_.Status -eq 'Running'} | Select-Object -First 30 -ExpandProperty Name")
+		return windowsServices()
 	case "linux":
 		command = exec.Command("systemctl", "list-units", "--type=service", "--state=running", "--no-legend", "--no-pager")
 	case "darwin":
@@ -662,64 +561,6 @@ func getIPAddresses() []string {
 	return ips
 }
 
-func detectRustDeskID() string {
-	var paths []string
-	home, _ := os.UserHomeDir()
-
-	switch runtime.GOOS {
-	case "windows":
-		appdata := os.Getenv("APPDATA")
-		paths = append(paths,
-			filepath.Join(appdata, "RustDesk", "config", "RustDesk2.toml"),
-			filepath.Join(appdata, "RustDesk", "config", "RustDesk.toml"),
-			filepath.Join(os.Getenv("LOCALAPPDATA"), "RustDesk", "config", "RustDesk2.toml"),
-			filepath.Join(os.Getenv("LOCALAPPDATA"), "RustDesk", "config", "RustDesk.toml"),
-			filepath.Join(os.Getenv("PROGRAMDATA"), "RustDesk", "config", "RustDesk2.toml"),
-			"C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk\\config\\RustDesk2.toml",
-			"C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk\\config\\RustDesk.toml",
-		)
-	case "linux":
-		paths = append(paths,
-			filepath.Join(home, ".config", "rustdesk", "RustDesk2.toml"),
-			filepath.Join(home, ".config", "rustdesk", "RustDesk.toml"),
-			"/root/.config/rustdesk/RustDesk2.toml",
-			"/etc/rustdesk/RustDesk2.toml",
-		)
-	case "darwin":
-		paths = append(paths,
-			filepath.Join(home, "Library", "Preferences", "com.carriez.RustDesk", "RustDesk2.toml"),
-		)
-	}
-
-	for _, p := range paths {
-		if data, err := os.ReadFile(p); err == nil {
-			lines := strings.Split(string(data), "\n")
-			for _, line := range lines {
-				line = strings.TrimSpace(line)
-				if strings.HasPrefix(line, "id = ") || strings.HasPrefix(line, "id=") || strings.HasPrefix(line, " rustdesk_id =") {
-					parts := strings.Split(line, "=")
-					if len(parts) >= 2 {
-						id := strings.Trim(strings.TrimSpace(parts[1]), "\"'")
-						if id != "" {
-							return id
-						}
-					}
-				}
-				if strings.Contains(strings.ToLower(line), "rustdesk_id") {
-					parts := strings.SplitN(line, "=", 2)
-					if len(parts) == 2 {
-						id := strings.Trim(strings.TrimSpace(parts[1]), "\"'")
-						if id != "" {
-							return id
-						}
-					}
-				}
-			}
-		}
-	}
-	return ""
-}
-
 func collectHardwareTelemetry(cpuInfo []cpu.InfoStat) ([]CPUCoreSpeed, []TemperatureMetric, string, string, string) {
 	coreSpeeds := make([]CPUCoreSpeed, 0, len(cpuInfo))
 	baseMHz := 0.0
@@ -892,7 +733,7 @@ func collectMetrics() (*DeviceMetrics, error) {
 	deviceLogs, logStatus := collectDeviceLogs()
 
 	m := &DeviceMetrics{
-		TemperatureStatus: tempStatus, AgentAccess: accessLevel(), AgentMode: agentMode(),
+		PatchCapable: len(systemPlan()) > 0, PatchSource: patchSource(), TemperatureStatus: tempStatus, AgentAccess: accessLevel(), AgentMode: agentMode(),
 		Assets:        assetSnapshot(),
 		DeviceID:      getDeviceID(),
 		Hostname:      hostname,
@@ -913,9 +754,7 @@ func collectMetrics() (*DeviceMetrics, error) {
 		TotalDisk:     totalDisk,
 		UsedDisk:      usedDisk,
 		DiskPercent:   diskPct,
-		IPAddresses:   getIPAddresses(),
-		RustDeskID:    portalRustDeskID(),
-		RustDeskSetup: rustDeskStatus(), SSHReady: localSSHReady(),
+		IPAddresses:   getIPAddresses(), SSHReady: localSSHReady(),
 		Network: networks, Processes: processes, Services: services,
 		Security: collectSecurity(),
 		Logs:     deviceLogs, LogStatus: logStatus,
@@ -987,12 +826,14 @@ func loadOrSaveDeviceKey(initialKey string) string {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "-uninstall" {
+		uninstallApp()
+		return
+	}
 	embedded, _ := readEmbeddedConfig()
 
 	defaultServer := "wss://localhost/ws/agent"
 	defaultSecret := ""
-	rdHost := ""
-	rdKey := ""
 
 	if embedded != nil {
 		if embedded.ServerURL != "" {
@@ -1000,12 +841,6 @@ func main() {
 		}
 		if embedded.Token != "" {
 			defaultSecret = embedded.Token
-		}
-		if embedded.RustDeskHost != "" {
-			rdHost = embedded.RustDeskHost
-		}
-		if embedded.RustDeskKey != "" {
-			rdKey = embedded.RustDeskKey
 		}
 	}
 
@@ -1049,11 +884,8 @@ func main() {
 
 	// Persist token so the device keeps working even if re-run
 	activeSecret := loadOrSaveDeviceKey(*secret)
-
-	if !telemetryOnly && !*adminManagement && rdHost != "" && rdKey != "" {
-		go setupRustDesk(rdHost, rdKey)
-	}
 	if !telemetryOnly && !*adminManagement {
+		installBrand(*serverURL)
 		installSupportShortcut(*serverURL)
 	}
 
@@ -1092,6 +924,23 @@ func main() {
 				var msg map[string]interface{}
 				if err := c.ReadJSON(&msg); err != nil {
 					return
+				}
+				if msg["type"] == "system_update" {
+					jobID, _ := msg["job_id"].(string)
+					if jobID == "" {
+						continue
+					}
+					go func(id string) {
+						output, err := installUpdates()
+						failure := ""
+						if err != nil {
+							failure = err.Error()
+						}
+						writeMu.Lock()
+						defer writeMu.Unlock()
+						_ = c.WriteJSON(map[string]any{"type": "command_result", "data": map[string]any{"job_id": id, "output": output, "error": failure}})
+					}(jobID)
+					continue
 				}
 				if msg["type"] == "exec" {
 					command, _ := msg["command"].(string)

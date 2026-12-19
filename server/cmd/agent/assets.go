@@ -13,6 +13,7 @@ import (
 
 	"custom-rmm/inventory"
 	"github.com/shirou/gopsutil/v4/disk"
+	"github.com/shirou/gopsutil/v4/host"
 )
 
 var nextAssetScan time.Time
@@ -20,11 +21,30 @@ var nextAssetScan time.Time
 // The heartbeat loop has one writer. Send inventory once per hour.
 func assetSnapshot() *inventory.Snapshot {
 	now := time.Now().UTC()
-	if now.Before(nextAssetScan) {
+	if !refreshInventory.Swap(false) && now.Before(nextAssetScan) {
 		return nil
 	}
 	nextAssetScan = now.Add(time.Hour)
-	s := &inventory.Snapshot{At: now}
+	s := &inventory.Snapshot{At: now, Privilege: "standard"}
+	if elevatedAgent() {
+		s.Privilege = "elevated"
+	}
+	s.Sessions = inventory.Category{Source: "OS login sessions", Status: "unavailable"}
+	if sessions, err := host.Users(); err == nil {
+		s.Sessions.Status = "ok"
+		seen := map[string]bool{}
+		for _, u := range sessions {
+			if u.User == "" || seen[u.User] {
+				continue
+			}
+			if len(seen) >= 256 {
+				s.Sessions.Status = "partial"
+				break
+			}
+			seen[u.User] = true
+			s.Sessions.Items = append(s.Sessions.Items, inventory.Item{Name: u.User})
+		}
+	}
 	s.Volumes = inventory.Category{Status: "ok", Source: "mounted partitions", Items: []inventory.Item{}}
 	parts, err := disk.Partitions(false)
 	if err != nil {
@@ -59,10 +79,7 @@ func assetSnapshot() *inventory.Snapshot {
 		s.Updates = assetList("softwareupdate", "--list", "--no-scan")
 		s.Software = assetList("system_profiler", "SPApplicationsDataType", "-json")
 	case "windows":
-		s.Disks = assetList("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; Get-Disk | ForEach-Object { [string]$_.Number + [char]9 + $_.FriendlyName + ' (' + $_.Size + ' bytes)' }`)
-		s.Updates = assetList("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; $s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $s.Online=$false; $s.Search('IsInstalled=0 and IsHidden=0').Updates | ForEach-Object { $_.Title + [char]9 + $_.Identity.UpdateID }`)
-
-		s.Software = assetList("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $roots='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'; foreach($r in $roots){if(Test-Path $r){Get-ItemProperty ($r+'\*') | Where-Object DisplayName | ForEach-Object { $_.DisplayName + [char]9 + $_.DisplayVersion }}}`)
+		windowsAssets(s)
 	default:
 		s.Software = inventory.Category{Status: "unsupported"}
 	}

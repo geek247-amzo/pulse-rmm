@@ -7,6 +7,18 @@ import (
 	"runtime"
 )
 
+func chatURL(server string) string {
+	u, err := url.Parse(server)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "ws" && u.Scheme != "wss") {
+		return companyURL
+	}
+	scheme := "https"
+	if u.Scheme == "ws" {
+		scheme = "http"
+	}
+	return (&url.URL{Scheme: scheme, Host: u.Host, Path: "/support.html", Fragment: "chat"}).String()
+}
+
 // This is a desktop link to a human-authenticated portal, not a privileged local
 // service. No device token or fleet credential is written into the shortcut.
 func installSupportShortcut(server string) {
